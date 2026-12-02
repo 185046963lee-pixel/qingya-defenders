@@ -283,6 +283,21 @@ h1{font-size:30px}
   .choices.words{row-gap:4px}
 }
 
+.plant-cards[data-level="1"]{grid-template-columns:repeat(2,minmax(0,1fr))}
+.plant-cards[data-level="3"]{grid-template-columns:repeat(5,minmax(0,1fr))}
+.plant-card[data-kind="gun"]{border-color:#a08548;background:#fff2b7}
+.steps b{font-variant-numeric:tabular-nums;white-space:nowrap}
+@media (max-width:1140px) and (orientation:landscape){
+  .plant-deck:has([data-level="3"]){grid-template-columns:minmax(0,1fr)}
+  .plant-deck:has([data-level="3"]) .plant-deck-title{display:none}
+}
+@media (max-width:1100px) and (pointer:coarse){
+  .study h2{font-size:clamp(15px,1.8vw,20px);white-space:nowrap}
+  .plant-cards[data-level="3"] .plant-card canvas{width:33px;height:28px}
+}
+@media (max-width:520px){
+  .plant-cards[data-level="3"] .plant-card strong{font-size:9px}
+}
 </style>
   
   
@@ -306,12 +321,12 @@ h1{font-size:30px}
       <section class="field" aria-label="花园战场">
         <div class="field-hud">
           <div class="hud-cell"><span class="sun-sign" aria-hidden="true"></span><div><span>阳光</span><strong id="sun-count">0</strong></div></div>
-          <div class="hud-cell waves"><div><span>进攻波数</span><strong id="wave-count">第 1 / 3 波</strong></div><div class="wave-dots" aria-hidden="true"><i></i><i></i><i></i></div></div>
+          <div class="hud-cell waves"><div><span id="level-count">第 1 关 · 进攻波数</span><strong id="wave-count">第 1 / 3 波</strong></div><div class="wave-dots" aria-hidden="true"><i></i><i></i><i></i></div></div>
           <div class="hud-cell gate"><div><span>花园护栏</span><strong id="gate-count" aria-label="护栏安全">守住防线</strong></div></div>
         </div>
         <section class="plant-deck" aria-label="拖拽植物卡">
           <div class="plant-deck-title"><strong>植物卡</strong><span>拖动或点卡后点草格</span></div>
-          <div id="plant-cards" class="plant-cards"></div>
+          <div id="plant-cards" class="plant-cards" data-level="1"></div>
         </section>
         <div class="board" id="board">
           <canvas id="scene" width="800" height="550" aria-label="五条横向草坪战线，僵尸从右向左走"></canvas>
@@ -321,7 +336,7 @@ h1{font-size:30px}
             <div class="intro">
               <canvas id="mascot" width="220" height="174" aria-hidden="true"></canvas>
               <h2 id="overlay-title">守住小花园</h2>
-              <p id="overlay-copy">答对题目得阳光，拖植物卡守住草坪。<br>僵尸越过左侧护栏，立刻失败。</p>
+              <p id="overlay-copy">每关 5 道口算、5 道拼写、10 道混合。<br>守住护栏，20 题答对至少 15 题。</p>
               <div class="level-select" id="level-select"><label for="grade">练习年级</label><select id="grade"><option value="1">一年级</option><option value="2" selected>二年级</option><option value="3">三年级</option><option value="4">四年级</option><option value="5">五年级</option></select></div>
               <button id="start" class="primary" type="button">开始守卫 <span aria-hidden="true">→</span></button>
             </div>
@@ -332,9 +347,9 @@ h1{font-size:30px}
       <aside class="sidebar" id="workshop" aria-label="学习和种植">
         <section class="study">
           <div class="study-head"><div><span class="section-name">阳光课堂</span><h2 id="subject">口算</h2></div><div class="reward"><span class="mini-sun" aria-hidden="true"></span> +30</div></div>
-          <ol class="steps" aria-label="学习进度">
-            <li id="math-step" class="active"><span>1</span>口算</li>
-            <li id="english-step"><span>2</span>英语</li>
+          <ol class="steps" aria-label="答题进度">
+            <li class="active"><span>题</span><b id="quiz-count">0/5</b></li>
+            <li><span>对</span><b id="quiz-score">0/20</b></li>
           </ol>
           <div class="question" id="question"><span class="prompt">选出正确答案</span><p id="problem">准备开课</p></div>
           <div id="sentence" class="sentence" aria-label="已选单词" hidden></div>
@@ -388,78 +403,53 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
   const REWARD = 30;
   const MAX_GATE = 1;
   const PLANTS = {
-    pea: { name:"豌豆射手", cost:30, health:54, interval:.86, damage:13 },
-    frost: { name:"冰铃", cost:45, health:54, interval:1.08, damage:10, slow:2.35 },
-    berry: { name:"火莓", cost:60, health:63, interval:1.34, damage:22, splash:16 },
-    mine: { name:"救急地雷", cost:0, health:1 }
+    pea: { name:"豌豆射手", cost:30, health:54, interval:.86, damage:13, unlock:1 },
+    frost: { name:"冰铃", cost:45, health:54, interval:1.08, damage:10, slow:2.35, unlock:2 },
+    berry: { name:"火毒莓", cost:60, health:63, interval:1.34, damage:22, splash:16, poison:9, unlock:2 },
+    gun: { name:"豌豆机枪射手", cost:100, health:81, interval:.22, damage:25, unlock:3 },
+    mine: { name:"救急地雷", cost:0, health:1, unlock:1 }
   };
   const TYPES = {
     walker: { name:"慢步僵尸", speed:12, health:36, bite:10 },
     scout: { name:"急步僵尸", speed:18.2, health:31, bite:11 },
     guard: { name:"铁桶僵尸", speed:10.75, health:81, bite:15 },
     shield: { name:"盾牌僵尸", speed:14.1, health:40, shield:39, bite:14 },
-    brute: { name:"重装僵尸", speed:10.2, health:128, bite:24, chill:.76 }
+    brute: { name:"重装僵尸", speed:10.2, health:128, bite:24, chill:.76 },
+    ram: { name:"冲锋重甲", model:"brute", speed:20.5, health:284, shield:46, bite:27 },
+    cinder: { name:"熔岩甲僵尸", model:"guard", speed:6.3, health:76, bite:14, weak:"frost", badge:"仅冰铃", accent:0xf48541 },
+    spore: { name:"孢子甲僵尸", model:"shield", speed:6.1, health:97, bite:14, weak:"berry", badge:"仅火毒", accent:0x9e6be0 },
+    convoy: { name:"压阵重甲", model:"brute", speed:9, health:249, bite:26, weak:"gun", badge:"仅机枪", accent:0xe0aa58 }
   };
   const WAVES = [
-    { at:0, units:[[2,1,"walker"],[7,3,"walker"],[13,0,"walker"],[19,2,"walker"],[24,4,"scout"]] },
-    { at:30, units:[[0,0,"scout"],[3,4,"shield"],[7,1,"walker"],[9,3,"guard"],[13,2,"scout"],[16,4,"walker"],[19,1,"shield"]] },
-    { at:54, units:[[0,1,"brute"],[2,2,"shield"],[4,3,"scout"],[7,0,"guard"],[9,4,"brute"],[11,1,"walker"],[12,3,"shield"],[16,2,"guard"],[19,0,"scout"]] }
+    { minTime:30, topic:"口算", count:5, units:[[3,1,"walker"],[7,3,"walker"],[12,0,"walker"],[17,2,"walker"],[22,4,"scout"]] },
+    { minTime:24, topic:"英文拼写", count:5, units:[[0,0,"scout"],[3,4,"shield"],[6,1,"walker"],[8,3,"guard"],[12,2,"scout"],[16,4,"walker"],[19,1,"shield"]] },
+    { minTime:0, topic:"口算＋英文", count:10, units:[[0,1,"ram"],[1,1,"scout"],[2,2,"shield"],[3,3,"ram"],[5,2,"scout"],[7,0,"guard"],[8,4,"ram"],[10,3,"shield"],[11,1,"ram"],[13,4,"brute"],[16,2,"guard"],[19,0,"scout"]] }
   ];
+  const elemental = [
+    [[1,"cinder"],[2,"spore"]],
+    [[1,"spore"],[3,"cinder"]],
+    [[0,"cinder"],[2,"spore"],[4,"cinder"],[7,"spore"],[8,"guard"],[10,"spore"]]
+  ];
+  const suppression = [
+    [[1,"convoy"],[4,"walker"]],
+    [[0,"walker"],[2,"convoy"],[4,"walker"]],
+    [[0,"convoy"],[5,"guard"],[8,"convoy"]]
+  ];
+  function replaceUnits(units,replacements) {
+    const byIndex=new Map(replacements);
+    return units.map(([offset,lane,type],index)=>[offset,lane,byIndex.get(index)||type]);
+  }
+  const LEVELS=[
+    WAVES,
+    WAVES.map((wave,index)=>({...wave,units:replaceUnits(wave.units,elemental[index])})),
+    WAVES.map((wave,index)=>({...wave,units:replaceUnits(wave.units,suppression[index]).flatMap(([offset,lane,type])=>[
+      [offset+(index===0?3:0),lane,type],
+      [offset+(index===0?3.46:.46),lane,type==="ram"?"shield":"walker"],
+      [offset+(index===0?3.92:.92),lane,index<2?"walker":type==="ram"?"guard":"scout"]
+    ]).sort((a,b)=>a[0]-b[0])}))
+  ];
+  const TOTAL_QUESTIONS=WAVES.reduce((sum,wave)=>sum+wave.count,0);
 
-  const SPAWNS = WAVES.flatMap(wave => wave.units.map(([offset, lane, type]) => ({ at: wave.at + offset, lane, type })));
-
-  const ENGLISH = {
-    1: [
-      ["我喜欢苹果。", "I like apples"],
-      ["这是一只猫。", "This is a cat"],
-      ["它是蓝色的。", "It is blue"],
-      ["我会跳。", "I can jump"],
-      ["鸟会飞。", "Birds can fly"],
-      ["早上好，妈妈。", "Good morning Mom"],
-      ["看太阳。", "Look at the sun"],
-      ["我看见一条鱼。", "I see a fish"]
-    ],
-    2: [
-      ["我有一枝铅笔。", "I have a pencil"],
-      ["她喜欢香蕉。", "She likes bananas"],
-      ["这是我的书包。", "This is my bag"],
-      ["小狗在桌子下面。", "The dog is under the table"],
-      ["我们一起玩吧。", "Let us play together"],
-      ["我想要一些水。", "I want some water"],
-      ["那是你的书吗？", "Is that your book"],
-      ["这些是我的鞋。", "These are my shoes"]
-    ],
-    3: [
-      ["你能看到多少只鸟？", "How many birds can you see"],
-      ["我每天早上起得很早。", "I get up early every morning"],
-      ["我妹妹喜欢画花。", "My sister likes drawing flowers"],
-      ["你的帽子在哪里？", "Where is your hat"],
-      ["星期六我们踢足球。", "We play football on Saturday"],
-      ["这里有三把椅子。", "There are three chairs here"],
-      ["请把门打开。", "Please open the door"],
-      ["他经常步行去上学。", "He often walks to school"]
-    ],
-    4: [
-      ["外面正在下雨。", "It is raining outside"],
-      ["昨天我们去参观了动物园。", "We visited the zoo yesterday"],
-      ["你在做什么？", "What are you doing"],
-      ["这棵树比那棵更高。", "This tree is taller than that one"],
-      ["我每天帮助妈妈。", "I help my mother every day"],
-      ["他们现在正在读书。", "They are reading books now"],
-      ["你的生日是什么时候？", "When is your birthday"],
-      ["我们可以在图书馆学习。", "We can study in the library"]
-    ],
-    5: [
-      ["我打算明天种一些花。", "I am going to plant some flowers tomorrow"],
-      ["如果下雨，我们就待在家里。", "If it rains we will stay at home"],
-      ["你为什么喜欢春天？", "Why do you like spring"],
-      ["我想成为一名科学家。", "I would like to be a scientist"],
-      ["看完书后请把书放回去。", "Put the book back after you finish reading"],
-      ["他们上周在公园里拍了很多照片。", "They took many photos in the park last week"],
-      ["兔子跑得比乌龟快。", "Rabbits run faster than turtles"],
-      ["我爷爷小时候住在一个小村子里。", "My grandfather lived in a small village as a child"]
-    ]
-  };
   const WORDS = [
     ["猫", "cat", ["c","at"]], ["狗", "dog", ["d","og"]],
     ["书包", "bag", ["b","ag"]], ["帽子", "hat", ["h","at"]],
@@ -471,25 +461,6 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     ["蝴蝶", "butterfly", ["but","ter","fly"]], ["操场", "playground", ["play","ground"]],
     ["雨衣", "raincoat", ["rain","coat"]], ["向日葵", "sunflower", ["sun","flow","er"]]
   ];
-  const FORMULAS = [
-    { text:"长方形的周长", answer:"(长 + 宽) × 2", alternatives:["长 × 宽","长 + 宽"], hint:"相对的边一样长，两条长加两条宽。" },
-    { text:"正方形的周长", answer:"边长 × 4", alternatives:["边长 × 2","边长 × 边长"], hint:"四条边都等长，周长就是四条边相加。" },
-    { text:"长方形的面积", answer:"长 × 宽", alternatives:["(长 + 宽) × 2","长 + 宽"], hint:"每排的方格数乘以排数就是面积。" }
-  ];
-  const ALTERNATES = {
-    "I get up early every morning": ["every morning I get up early"],
-    "We play football on Saturday": ["on Saturday we play football"],
-    "There are three chairs here": ["here there are three chairs"],
-    "He often walks to school": ["often he walks to school"],
-    "We visited the zoo yesterday": ["yesterday we visited the zoo"],
-    "I help my mother every day": ["every day I help my mother"],
-    "They are reading books now": ["now they are reading books"],
-    "I am going to plant some flowers tomorrow": ["tomorrow I am going to plant some flowers"],
-    "If it rains we will stay at home": ["we will stay at home if it rains"],
-    "Put the book back after you finish reading": ["after you finish reading put the book back"],
-    "They took many photos in the park last week": ["last week they took many photos in the park", "they took many photos last week in the park"],
-    "My grandfather lived in a small village as a child": ["as a child my grandfather lived in a small village"]
-  };
   const range = (rng, min, max) => min + Math.floor(rng() * (max - min + 1));
 
   function shuffle(items, rng) {
@@ -540,72 +511,73 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     return problem;
   }
 
-  function nextProblem(grade, rng, previous, finishedGroups) {
-    if (grade < 3 || finishedGroups % 3 !== 2) return arithmetic(grade, rng, previous);
-    const item = FORMULAS[Math.floor(finishedGroups / 3) % FORMULAS.length];
-    return { ...item, kind:"formula", options:shuffle([item.answer, ...item.alternatives], rng) };
-  }
-
-  function createGame(grade = 2, rng = Math.random) {
+  function createGame(grade = 2, rng = Math.random, level = 1) {
     const vocabulary = grade <= 2 ? WORDS.slice(0, 8) : WORDS.slice(6);
+    const waves=LEVELS[level-1];
     const state = {
-      grade, time:0, mode:"playing", wave:1, sunshine:0, gate:MAX_GATE, groups:0, kills:0,
-      attempts:0, correct:0, mineUsed:false, transition:null, stage:"math",
-      question:nextProblem(grade,rng,null,0), sentence:null,
-      deck:shuffle(ENGLISH[grade],rng), wordDeck:shuffle(vocabulary,rng),
-      spawnIndex:0, enemies:[], plants:[], shots:[], events:[]
+      grade, level, time:0, waveStart:0, mode:"playing", wave:1, sunshine:0, gate:MAX_GATE, kills:0,
+      attempts:0, correct:0, waveAttempts:0, mineUsed:false, gunGift:level===3, battleCleared:false,
+      transition:null, stage:"waiting", question:null, sentence:null,
+      wordDeck:shuffle(vocabulary,rng), spawnIndex:0, enemies:[], plants:[], shots:[], events:[]
     };
     const emit = (type, info = {}) => state.events.push({type,...info});
+    let questions=waveQuestions();
 
-    function openEnglish() {
-      const kind = state.groups % 2 === 0 ? "word" : "sentence";
-      let meaning, line, words;
-      if (kind === "word") {
-        if (!state.wordDeck.length) state.wordDeck=shuffle(vocabulary,rng);
-        [meaning,line,words]=state.wordDeck.pop();
-      } else {
-        if (!state.deck.length) state.deck=shuffle(ENGLISH[grade],rng);
-        [meaning,line]=state.deck.pop();
-        words=line.split(" ");
-      }
-      const decoys=kind==="word"
-        ? shuffle([...new Set(vocabulary.flatMap(item=>item[2]))].filter(piece=>!words.includes(piece)),rng).slice(0,2)
-        : [];
-      const order=shuffle([...words,...decoys].map(word=>({word})),rng);
-      if(kind==="sentence" && order.map(item=>item.word).join(" ")===line) [order[0],order[1]]=[order[1],order[0]];
-      state.sentence={kind,meaning,line,order,length:words.length};
-      state.stage="english";
+    function waveQuestions() {
+      const count=waves[state.wave-1].count;
+      if(state.wave===1) return Array(count).fill("math");
+      if(state.wave===2) return Array(count).fill("english");
+      return shuffle([...Array(count/2).fill("math"),...Array(count/2).fill("english")],rng);
     }
 
-    function finishAnswer(correct, answer, hint, next) {
+    function nextQuestion() {
+      const stage=questions[state.waveAttempts]||"waiting";
+      state.stage=stage;
+      state.sentence=null;
+      if(stage==="math"){
+        state.question=arithmetic(grade,rng,state.question?.text);
+      }else if(stage==="english"){
+        if(!state.wordDeck.length) state.wordDeck=shuffle(vocabulary,rng);
+        const [meaning,line,words]=state.wordDeck.pop();
+        const decoys=shuffle([...new Set(vocabulary.flatMap(item=>item[2]))].filter(piece=>!words.includes(piece)),rng).slice(0,2);
+        const order=shuffle([...words,...decoys].map(word=>({word})),rng);
+        state.sentence={kind:"word",meaning,line,order,length:words.length};
+      }
+    }
+
+    function finishAnswer(correct, answer, hint) {
       state.attempts++;
-      if (correct) state.correct++;
-      state.transition={ at:state.time+(correct?.76:.96), correct, next };
-      emit("graded",{correct, answer, hint});
+      state.waveAttempts++;
+      if(correct) state.correct++;
+      state.transition={at:state.time+(correct?.76:.96),correct};
+      emit("graded",{correct,answer,hint});
       return correct;
     }
 
     function answerMath(answer) {
-      if (state.mode!=="playing" || state.stage!=="math" || state.transition) return false;
-      return finishAnswer(answer===state.question.answer,String(state.question.answer),state.question.hint,"english");
+      if(state.mode!=="playing" || state.stage!=="math" || state.transition) return false;
+      return finishAnswer(answer===state.question.answer,String(state.question.answer),state.question.hint);
     }
 
     function answerEnglish(indices) {
-      if (state.mode!=="playing" || state.stage!=="english" || state.transition) return false;
-      const {line,order,length,kind,meaning}=state.sentence;
-      if (indices.length!==length || new Set(indices).size!==length) return false;
+      if(state.mode!=="playing" || state.stage!=="english" || state.transition) return false;
+      const {line,order,length,meaning}=state.sentence;
+      if(indices.length!==length || new Set(indices).size!==length) return false;
       const pieces=indices.map(index=>order[index]?.word);
-      if (pieces.some(piece=>!piece)) return false;
-      const given=pieces.join(kind==="word"?"":" ").toLowerCase();
-      const accepted=[line,...(ALTERNATES[line]||[])];
-      return finishAnswer(accepted.some(answer=>answer.toLowerCase()===given),
-        kind==="word"?line+"（"+meaning+"）":line+(meaning.endsWith("？")?"?":"."),"","math");
+      if(pieces.some(piece=>!piece)) return false;
+      return finishAnswer(pieces.join("").toLowerCase()===line.toLowerCase(),line+"（"+meaning+"）","");
+    }
+
+    function plantCost(kind) {
+      return kind==="gun" && state.gunGift?0:PLANTS[kind].cost;
     }
 
     function canPlant(kind) {
       const spec=PLANTS[kind];
-      return !!spec && state.mode==="playing" && state.sunshine>=spec.cost && (kind!=="mine" || !state.mineUsed);
+      return !!spec && level>=spec.unlock && state.mode==="playing" && state.sunshine>=plantCost(kind) &&
+        (kind!=="mine" || !state.mineUsed);
     }
+    nextQuestion();
 
     function place(lane,row,kind="pea") {
       if(!canPlant(kind) || !Number.isInteger(lane) || !Number.isInteger(row) ||
@@ -614,7 +586,8 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
       if(state.plants.some(plant=>plant.lane===lane && plant.row===row)) return false;
       if(kind!=="mine" && state.enemies.some(enemy=>enemy.lane===lane && Math.abs(y-enemy.y)<19)) return false;
       const spec=PLANTS[kind];
-      state.sunshine-=spec.cost;
+      state.sunshine-=plantCost(kind);
+      if(kind==="gun") state.gunGift=false;
       if(kind==="mine") state.mineUsed=true;
       state.plants.push({lane,row,y,kind,health:spec.health,cooldown:.16,fired:-Infinity,armedAt:state.time+.13});
       emit("plant",{lane,y,kind});
@@ -622,11 +595,12 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     }
 
     function hurt(enemy,amount,source,bypass=false) {
-      if(enemy.health<=0) return;
+      if(enemy.health<=0 || (TYPES[enemy.type].weak && TYPES[enemy.type].weak!==source)) return;
       const absorbed=bypass?0:Math.min(enemy.shield,amount);
       enemy.shield-=absorbed;
       enemy.health-=amount-absorbed;
       enemy.hit=state.time;
+      if(source==="berry") enemy.poisonUntil=state.time+2.4;
       emit("hit",{lane:enemy.lane,y:enemy.y,kind:source});
     }
 
@@ -650,27 +624,31 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
           state.sunshine+=REWARD;
           emit("earned",{amount:REWARD});
         }
-        if(upcoming.next==="english") openEnglish();
-        else {
-          state.groups++;
-          state.stage="math";
-          state.question=nextProblem(grade,rng,state.question.text,state.groups);
-          state.sentence=null;
-        }
+        nextQuestion();
         emit("nextQuestion");
       }
 
-      while(state.wave<WAVES.length && state.time>=WAVES[state.wave].at) {
+      let wave=waves[state.wave-1];
+      const waveTime=state.time-state.waveStart;
+      if(state.wave<waves.length && state.stage==="waiting" && state.spawnIndex===wave.units.length &&
+         (waveTime>=wave.minTime || !state.enemies.length)) {
         state.wave++;
+        state.waveStart=state.time;
+        state.waveAttempts=0;
+        state.spawnIndex=0;
+        wave=waves[state.wave-1];
+        questions=waveQuestions();
+        nextQuestion();
         emit("wave",{number:state.wave});
+        emit("nextQuestion");
       }
-      while(state.spawnIndex<SPAWNS.length && SPAWNS[state.spawnIndex].at<=state.time) {
-        const spawn=SPAWNS[state.spawnIndex++];
-        const spec=TYPES[spawn.type];
-        state.enemies.push({lane:spawn.lane,type:spawn.type,y:SIZE.spawn,health:spec.health,
-          shield:spec.shield||0,slowUntil:0,hit:-Infinity});
+      while(state.spawnIndex<wave.units.length && wave.units[state.spawnIndex][0]<=state.time-state.waveStart) {
+        const [,lane,type]=wave.units[state.spawnIndex++];
+        const spec=TYPES[type];
+        state.enemies.push({lane,type,y:SIZE.spawn,health:spec.health,
+          shield:spec.shield||0,slowUntil:0,poisonUntil:0,hit:-Infinity});
       }
-
+      
       for(const plant of state.plants) {
         if(plant.kind==="mine" && plant.health>0 && state.time>=plant.armedAt &&
            state.enemies.some(enemy=>enemy.health>0 && enemy.lane===plant.lane && Math.abs(enemy.y-plant.y)<32)){
@@ -679,6 +657,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
         }
       }
       for(const enemy of state.enemies) {
+        if(enemy.poisonUntil>state.time) enemy.health-=PLANTS.berry.poison*dt;
         if(enemy.health<=0) continue;
         const spec=TYPES[enemy.type];
         const target=state.plants.find(p=>p.kind!=="mine" && p.health>0 &&
@@ -739,16 +718,24 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
         emit("kill",{lane:enemy.lane,y:enemy.y});
         return false;
       });
-      if(state.spawnIndex===SPAWNS.length && !state.enemies.length) {
-        state.mode="won";
-        emit("won");
+      if(state.wave===waves.length && state.spawnIndex===wave.units.length && !state.enemies.length){
+        if(!state.battleCleared){
+          state.battleCleared=true;
+          emit("battleCleared");
+        }
+        if(state.stage==="waiting" && !state.transition){
+          // Use integer arithmetic for the inclusive 30% failure threshold.
+          const passed=(state.attempts-state.correct)*10<state.attempts*3;
+          state.mode=passed?"won":"lost";
+          emit(state.mode,passed?{}:{reason:"quiz"});
+        }
       }
     }
 
-    return {state,update,place,canPlant,answerMath,answerEnglish};
+    return {state,update,place,canPlant,plantCost,answerMath,answerEnglish};
   }
 
-  const api={SIZE,REWARD,MAX_GATE,PLANTS,TYPES,WAVES,ENGLISH,WORDS,FORMULAS,createGame};
+  const api={SIZE,REWARD,MAX_GATE,PLANTS,TYPES,WAVES,LEVELS,WORDS,TOTAL_QUESTIONS,createGame};
   root.Sunyard=api;
   if(typeof module!=="undefined" && module.exports) module.exports=api;
 })(globalThis);
@@ -795,10 +782,17 @@ window.SunyardMeshData={"materials":{"Cliff":["#774e55",0.72,0,0],"Clay edge":["
     leg0: [-.145,.39,0], leg1: [.145,.39,0], arm0: [-.235,.742,-.01], arm1: [.235,.742,-.01]
   };
 
+  const gunBarrel=new T.CylinderGeometry(.10,.092,.35,12);
+  const gunTip=new T.TorusGeometry(.084,.028,7,14);
+  const gunBody=new T.CylinderGeometry(.29,.24,.16,14);
+  const gunMaterial=new T.MeshStandardMaterial({color:0x36574e,roughness:.47,metalness:.18});
+  const rimMaterial=new T.MeshStandardMaterial({color:0xf1b953,roughness:.36,metalness:.23});
+  const rapidBullet=new T.MeshStandardMaterial({color:0xffe099,roughness:.32,emissive:0xc98b3f,emissiveIntensity:.58});
+
   function model(name) {
     const top = new T.Group();
     const nodes = {};
-    for (const {part, material, shadow, geometry} of template(name)) {
+    for (const {part, material, shadow, geometry} of template(name==="gun"?"pea":name)) {
       if (!nodes[part]) {
         const joint = new T.Group();
         const child = new T.Group();
@@ -812,6 +806,22 @@ window.SunyardMeshData={"materials":{"Cliff":["#774e55",0.72,0,0],"Clay edge":["
       mesh.castShadow = shadow === "world";
       mesh.receiveShadow = shadow !== "none";
       nodes[part].child.add(mesh);
+    }
+    if(name==="gun"){
+      const head=nodes.head.child;
+      const collar=new T.Mesh(gunBody,gunMaterial);
+      collar.rotation.z=Math.PI/2;
+      collar.position.set(.58,.84,0);
+      head.add(collar);
+      for(const [y,z] of [[1,0],[.75,.14],[.75,-.14]]){
+        const barrel=new T.Mesh(gunBarrel,gunMaterial);
+        barrel.rotation.z=Math.PI/2;
+        barrel.position.set(.73,y,z);
+        const tip=new T.Mesh(gunTip,rimMaterial);
+        tip.rotation.y=Math.PI/2;
+        tip.position.set(.911,y,z);
+        head.add(barrel,tip);
+      }
     }
     return {
       top,
@@ -968,6 +978,7 @@ window.SunyardMeshData={"materials":{"Cliff":["#774e55",0.72,0,0],"Clay edge":["
         if (old.bar) {
           old.bar.group.children.forEach(mesh => { mesh.geometry.dispose(); mesh.material.dispose(); });
         }
+        old.badge?.material.dispose();
         if (old.top.isSprite) old.top.material.dispose();
         store.delete(key);
       }
@@ -988,9 +999,16 @@ window.SunyardMeshData={"materials":{"Cliff":["#774e55",0.72,0,0],"Clay edge":["
       }
       for (const e of state ? state.enemies : extras) {
         const actor = renderObject(actors,e,() => {
-          const body = model(e.type);
-          body.bar = healthBar();
+          const spec=TYPES[e.type];
+          const body=model(spec.model||e.type);
+          body.bar=healthBar();
           body.top.add(body.bar.group);
+          if(spec.badge){
+            body.badge=new T.Sprite(new T.SpriteMaterial({map:statusText(spec.badge),depthTest:false}));
+            body.badge.position.set(0,1.98,0);
+            body.badge.scale.set(1.62,.46,1);
+            body.top.add(body.badge);
+          }
           return body;
         },oldActors);
         const now = state ? state.time : time;
@@ -999,7 +1017,7 @@ window.SunyardMeshData={"materials":{"Cliff":["#774e55",0.72,0,0],"Clay edge":["
         actor.top.position.set(fieldX(e.y),.254 + Math.abs(step)*.047,fieldZ(e.lane));
         actor.top.rotation.y = -.68 + .072*step;
         actor.top.rotation.z = e.biting ? .15 * (step+1) : .04*step;
-        const scale={walker:1.17,scout:1.07,guard:1.26,shield:1.25,brute:1.54}[e.type];
+        const scale={walker:1.17,scout:1.07,guard:1.26,shield:1.25,brute:1.54}[TYPES[e.type].model||e.type];
         actor.top.scale.setScalar(scale);
         actor.part("leg0").rotation.x = e.biting ? 0 : step*.56;
         actor.part("leg1").rotation.x = e.biting ? 0 : -step*.53;
@@ -1010,8 +1028,8 @@ window.SunyardMeshData={"materials":{"Cliff":["#774e55",0.72,0,0],"Clay edge":["
         const shield=e.shield||0;
         const ratio=(e.health+shield)/(spec.health+(spec.shield||0));
         const bar=actor.bar;
-        bar.group.visible = ratio < 1 || Boolean(spec.shield) || e.type==="brute";
-        bar.core.material.color.setHex(shield ? 0x91bad3 : e.slowUntil>now ? 0x7fe1fa : 0xffcd70);
+        bar.group.visible = ratio < 1 || Boolean(spec.shield) || e.type==="brute" || Boolean(spec.weak);
+        bar.core.material.color.setHex(spec.accent || (shield ? 0x91bad3 : e.slowUntil>now ? 0x7fe1fa : 0xffcd70));
         bar.core.scale.x = ratio;
         bar.core.position.x = -.255*(1-ratio);
         actor.top.updateMatrixWorld();
@@ -1022,7 +1040,7 @@ window.SunyardMeshData={"materials":{"Cliff":["#774e55",0.72,0,0],"Clay edge":["
       for (const shot of state?.shots || []) {
         const item=renderObject(projectileMeshes,shot,()=>{
           const frost=shot.kind==="frost";
-          const material=frost?frostBullet:shot.kind==="berry"?fireBullet:shotMaterial;
+          const material=frost?frostBullet:shot.kind==="berry"?fireBullet:shot.kind==="gun"?rapidBullet:shotMaterial;
           return {top:new T.Mesh(frost?crystalGeometry:projectileGeometry,material)};
         },oldShots);
         const berry=shot.kind==="berry";
@@ -1208,7 +1226,7 @@ window.SunyardSoundBank = {"banked":["SUQzBAAAAAAAIlRTU0UAAAAOAAADTGF2ZjYzLjEuMT
 <script>
 (function () {
   "use strict";
-  const {SIZE,PLANTS,WAVES,REWARD,createGame}=window.Sunyard;
+  const {SIZE,PLANTS,WAVES,LEVELS,TOTAL_QUESTIONS,REWARD,createGame}=window.Sunyard;
   const el=id=>document.getElementById(id);
   let render;
   try {
@@ -1312,7 +1330,7 @@ window.SunyardSoundBank = {"banked":["SUQzBAAAAAAAIlRTU0UAAAAOAAADTGF2ZjYzLjEuMT
   window.SunyardArt.attachSlots(slots);
   window.SunyardArt.seed(el("mascot"),true);
 
-  const roles={pea:"连续单发",frost:"冰弹减速",berry:"范围溅射",mine:"每局限用一次"};
+  const roles={pea:"连续单发",frost:"克熔岩甲",berry:"克孢子甲",gun:"克压阵重甲",mine:"每关限用一次"};
   for(const [kind,spec] of Object.entries(PLANTS)) {
     const card=button("",()=>{
       if(preventClick===card){preventClick=null;return;}
@@ -1325,7 +1343,7 @@ window.SunyardSoundBank = {"banked":["SUQzBAAAAAAAIlRTU0UAAAAOAAADTGF2ZjYzLjEuMT
     canvas.width=90;canvas.height=72;canvas.setAttribute("aria-hidden","true");
     window.SunyardArt.seed(canvas,false,kind);
     const description=document.createElement("span");
-    const name=document.createElement("strong");name.textContent=spec.name;
+    const name=document.createElement("strong");name.textContent=kind==="gun"?"机枪射手":spec.name;
     const role=document.createElement("small");role.textContent=roles[kind];
     description.append(name,role);
     const price=document.createElement("span");price.className="price";
@@ -1353,11 +1371,14 @@ window.SunyardSoundBank = {"banked":["SUQzBAAAAAAAIlRTU0UAAAAOAAADTGF2ZjYzLjEuMT
     const ready=active && movingKind && game.canPlant(movingKind);
     el("slots").classList.toggle("armed",Boolean(ready));
     cards.forEach(({kind,card,value})=>{
+      const level=game?.state.level??1;
+      const cost=game?.plantCost(kind)??PLANTS[kind].cost;
+      card.hidden=level<PLANTS[kind].unlock;
       card.disabled=!active || !game.canPlant(kind);
       card.setAttribute("aria-pressed",String(kind===movingKind));
-      setText(value,kind==="mine" && game?.state.mineUsed?"已用":String(PLANTS[kind].cost));
+      setText(value,kind==="mine" && game?.state.mineUsed?"已用":kind==="gun"&&cost===0?"赠送":String(cost));
       card.setAttribute("aria-label",PLANTS[kind].name+(kind==="mine"&&game?.state.mineUsed?"，本局已使用":
-        "，"+PLANTS[kind].cost+"阳光，"+roles[kind]));
+        "，"+cost+"阳光，"+roles[kind]));
     });
     slots.forEach(({btn,lane,row})=>{
       const busy=game?.state.plants.some(p=>p.lane===lane&&p.row===row)||false;
@@ -1468,20 +1489,26 @@ window.SunyardSoundBank = {"banked":["SUQzBAAAAAAAIlRTU0UAAAAOAAADTGF2ZjYzLjEuMT
 
   function question() {
     const state=game.state;
-    const math=state.stage==="math";
-    const spell=!math && state.sentence.kind==="word";
-    const formula=math && state.question.kind==="formula";
     const roots=el("choices");
     roots.replaceChildren();
+    const waiting=state.stage==="waiting";
+    roots.hidden=waiting;
+    if(waiting){
+      picked=[];
+      setText(el("subject"),"本波答完");
+      setText(el("problem"),state.wave===3?"本关题目已答完":"准备下一波");
+      el("problem").className="english";
+      setText(training,"继续守住护栏");
+      el("sentence").hidden=true;
+      el("english-actions").hidden=true;
+      return;
+    }
+    const math=state.stage==="math";
     roots.classList.toggle("words",!math);
-    roots.classList.toggle("formulas",formula);
-    el("math-step").className=math?"active":"done";
-    el("english-step").className=math?"":"active";
-    el("subject").textContent=math?(formula?"图形公式":"口算"):(spell?"英语拼词":"英语拼句");
+    el("subject").textContent=math?"口算":"英语拼词";
     el("problem").textContent=math?state.question.text:state.sentence.meaning;
-    el("problem").classList.toggle("english",!math||formula);
-    training.textContent=math?(formula?"选出正确的计算式":"选出正确答案"):
-      (spell?"点字块拼出单词":"点单词排成句子");
+    el("problem").classList.toggle("english",!math);
+    training.textContent=math?"选出正确答案":"点字块拼出单词";
     el("sentence").hidden=math;
     el("english-actions").hidden=math;
     picked=[];
@@ -1553,7 +1580,7 @@ window.SunyardSoundBank = {"banked":["SUQzBAAAAAAAIlRTU0UAAAAOAAADTGF2ZjYzLjEuMT
           break;
         case "nextQuestion":question();break;
         case "plant":sound("plant");burst(event.lane,event.y,"#d6ee91",7);break;
-        case "shot":sound(event.kind==="berry"?"berryShot":event.kind);break;
+        case "shot":sound(event.kind==="berry"?"berryShot":event.kind==="gun"?"pea":event.kind);break;
         case "chomp":sound("chomp");break;
         case "hit":
           sound("hit");
@@ -1569,11 +1596,14 @@ window.SunyardSoundBank = {"banked":["SUQzBAAAAAAAIlRTU0UAAAAOAAADTGF2ZjYzLjEuMT
         case "wave":
           audio.setMusic(event.number);
           sound("wave");
-          banner(event.number===3?"第 3 波 · 重装僵尸来了":"第 2 波 · 盾牌僵尸来了",2100);
+          banner("第 "+event.number+" 波 · "+WAVES[event.number-1].topic,2100);
+          break;
+        case "battleCleared":
+          if(game.state.stage!=="waiting") banner("僵尸已清空 · 继续答完题目",2600);
           break;
         case "breach":sound("breach");break;
         case "won":sound("win");showResult(true);break;
-        case "lost":sound("end");showResult(false,event.lane);break;
+        case "lost":sound("end");showResult(false,event.lane,event.reason);break;
       }
     }
   }
@@ -1581,6 +1611,9 @@ window.SunyardSoundBank = {"banked":["SUQzBAAAAAAAIlRTU0UAAAAOAAADTGF2ZjYzLjEuMT
     const s=game?.state;
     const wave=s?.wave||1;
     const time=Math.floor(s?.time||0);
+    setText(el("level-count"),"第 "+(s?.level||1)+" 关 · 进攻波数");
+    setText(el("quiz-count"),(s?.waveAttempts||0)+"/"+WAVES[wave-1].count);
+    setText(el("quiz-score"),(s?.correct||0)+"/"+TOTAL_QUESTIONS);
     setText(el("sun-count"),String(s?.sunshine||0));
     setText(el("wave-count"),"第 "+wave+" / "+WAVES.length+" 波");
     waveDots.forEach((dot,index)=>dot.classList.toggle("active",index<wave));
@@ -1589,11 +1622,18 @@ window.SunyardSoundBank = {"banked":["SUQzBAAAAAAAIlRTU0UAAAAOAAADTGF2ZjYzLjEuMT
     el("gate-count").dataset.breached=String(breached);
     setText(el("clock"),String(Math.floor(time/60)).padStart(2,"0")+":"+String(time%60).padStart(2,"0"));
     const closest=s?.enemies.reduce((a,b)=>!a||b.y>a.y?b:a,null);
+    const counter=s?.enemies.find(enemy=>enemy.type==="cinder" || enemy.type==="spore" || enemy.type==="convoy");
     let warning="僵尸从右侧进攻。一只越过左边护栏就失败。";
     if(s){
       if(paused) warning="游戏已暂停。";
       else if(s.mode==="won") warning="三波攻势结束。";
-      else if(s.mode==="lost") warning="僵尸已经越过护栏。";
+      else if(s.mode==="lost") warning=s.gate===0?"僵尸已经越过护栏。":"答对至少 15 题才能进入下一关。";
+      else if(s.battleCleared) warning="僵尸已清空，还有 "+(TOTAL_QUESTIONS-s.attempts)+" 题。";
+      else if(s.level===3 && s.wave===1 && s.gunGift) warning="把免费机枪放到第 3 路，挡住压阵重甲。";
+      else if(counter && !(closest?.y>415)){
+        const names={cinder:"熔岩甲，用冰铃",spore:"孢子甲，用火毒莓",convoy:"压阵重甲，用机枪"};
+        warning="第 "+(counter.lane+1)+" 路有"+names[counter.type]+"。";
+      }
       else if(closest) warning="第 "+(closest.lane+1)+" 路的僵尸"+(closest.y>415?"接近护栏！":"最靠近左侧。");
       else warning="趁这一波空档，多做几题补充阳光。";
     }
@@ -1610,9 +1650,11 @@ window.SunyardSoundBank = {"banked":["SUQzBAAAAAAAIlRTU0UAAAAOAAADTGF2ZjYzLjEuMT
     el("level-select").hidden=!grade;
     el("start").focus({preventScroll:true});
   }
-  function start() {
+  function start(level) {
     audio.unlock();
-    game=createGame(Number(el("grade").value));
+    game=createGame(Number(el("grade").value),Math.random,level);
+    el("plant-cards").dataset.level=String(level);
+    cancelDrag();
     picked=[];
     effects.length=0;
     selected=null;
@@ -1623,26 +1665,34 @@ window.SunyardSoundBank = {"banked":["SUQzBAAAAAAAIlRTU0UAAAAOAAADTGF2ZjYzLjEuMT
     el("pause").disabled=false;
     setText(el("pause"),"暂停");
     question();
-    feedback("答对一题收 30 阳光。数学和英语交替出题。");
+    feedback(level===3?"机枪第一株免费，以后每株 100 阳光。":
+      level===2?"熔岩甲用冰铃，孢子甲用火毒莓。":"答对一题收 30 阳光。每关至少答对 15 题。");
     audio.setMusic(game.state.wave);
-    banner("第 1 波 · 守住五条战线");
+    banner("第 "+level+" 关 · 第 1 波 · 口算");
     updateHud();
   }
-  function showResult(won,lane) {
+  function showResult(won,lane,reason) {
     audio.setMusic(null);
     const s=game.state;
+    const last=s.level===LEVELS.length;
+    const score="答对 "+s.correct+" / "+TOTAL_QUESTIONS+" 题，击退 "+s.kills+" 只僵尸。";
     selected=null;
     cancelDrag();
     el("banner").hidden=true;
     el("pause").disabled=true;
     [...el("choices").children].forEach(node=>{node.disabled=true;});
     el("clear").disabled=true;
-    overlay(won?"花园守住了！":"护栏失守",
-      (won?"三波攻势全部结束。":"第 "+(lane+1)+" 路僵尸越过了护栏。")+
-      "答对 "+s.correct+" / "+s.attempts+" 题，击退 "+s.kills+" 只僵尸。",
-      "再玩一局",true);
+    if(won){
+      const reward=s.level===1?"解锁冰铃和火毒莓！":s.level===2?"解锁机枪射手，下关首株免费！":"三关全部守住了！";
+      overlay("第 "+s.level+" 关通过",reward+" "+score,last?"从第一关再玩":"进入第 "+(s.level+1)+" 关",last);
+    }else if(reason==="quiz"){
+      overlay("答题还差一点","这一关至少要答对 15 题。"+score,"重试第 "+s.level+" 关",false);
+    }else{
+      overlay("护栏失守","第 "+(lane+1)+" 路僵尸越过护栏。"+score,"重试第 "+s.level+" 关",false);
+    }
     updateHud();
   }
+
   function pause(value) {
     if(game?.state.mode!=="playing" || value===paused) return;
     paused=value;stamp=null;
@@ -1667,7 +1717,12 @@ window.SunyardSoundBank = {"banked":["SUQzBAAAAAAAIlRTU0UAAAAOAAADTGF2ZjYzLjEuMT
   document.addEventListener("pointerup",finishDrag);
   document.addEventListener("pointercancel",event=>{if(drag?.id===event.pointerId)cancelDrag();});
   window.addEventListener("blur",cancelDrag);
-  el("start").addEventListener("click",()=>paused?pause(false):start());
+  el("start").addEventListener("click",()=>{
+    if(paused){pause(false);return;}
+    const state=game?.state;
+    const level=state?.level??1;
+    start(state?.mode==="won"?(level%LEVELS.length)+1:level);
+  });
   el("pause").addEventListener("click",()=>pause(!paused));
   el("clear").addEventListener("click",()=>{
     if(!live()||game.state.transition) return;
@@ -1694,7 +1749,7 @@ window.SunyardSoundBank = {"banked":["SUQzBAAAAAAAIlRTU0UAAAAOAAADTGF2ZjYzLjEuMT
     if(!live())return;
     const numeric=/^[123]$/.test(event.key);
     if(numeric&&game.state.stage==="math") el("choices").children[Number(event.key)-1]?.click();
-    const plantKey={q:"pea",w:"frost",e:"berry",r:"mine"}[event.key.toLowerCase()];
+    const plantKey={q:"pea",w:"frost",e:"berry",r:"mine",t:"gun"}[event.key.toLowerCase()];
     if(plantKey) selectPlant(plantKey);
   });
   document.addEventListener("visibilitychange",()=>{if(document.hidden&&live())pause(true);});
