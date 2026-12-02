@@ -881,10 +881,11 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
   "use strict";
   const {SIZE,PLANTS,WAVES,LEVELS,TOTAL_QUESTIONS,REWARD,createGame}=window.Sunyard;
   const el=id=>document.getElementById(id);
-  const inParty=location.protocol!=="file:" && location.pathname.endsWith("/sunyard.html");
+  const webPage=/^https?:$/.test(location.protocol);
+  const inParty=webPage && location.pathname.endsWith("/sunyard.html");
   const progressKey="starlight-party:sunyard-level";
   function savedLevel() {
-    if(!inParty) return 1;
+    if(!webPage) return 1;
     for(const source of ["localStorage","sessionStorage"]){
       try{
         const level=Number(window[source].getItem(progressKey));
@@ -894,7 +895,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     return 1;
   }
   function unlockNextLevel(level) {
-    if(!inParty || level>=LEVELS.length || savedLevel()>=level+1) return;
+    if(!webPage || level>=LEVELS.length || savedLevel()>=level+1) return;
     for(const source of ["localStorage","sessionStorage"]){
       try{window[source].setItem(progressKey,String(level+1));return;}catch{}
     }
