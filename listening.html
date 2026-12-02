@@ -17,7 +17,15 @@ header,.links,.status,.settings,.actions{display:flex;align-items:center;gap:12p
 @media(max-height:740px) and (orientation:landscape){main{padding-top:8px}header{margin-bottom:7px}.stage{height:clamp(185px,42svh,310px)}.console{padding:8px 11px;gap:5px}.assembly{min-height:46px}}
 @media(max-width:550px){header{gap:7px}.links a{padding-inline:8px;font-size:13px}.eyebrow{display:none}.status output{font-size:12px}.stage{height:clamp(225px,40svh,340px)}.line button{font-size:16px;padding-inline:8px}.actions{gap:6px}.console{padding:9px}}
 </style>
-<script defer src="cloud-english.js?v=24ddaa4edea4"></script>
+<style>.bonus[hidden],.bonus [hidden]{display:none!important}.bonus{--b-ink:#153c40;--b-light:#f9f3dc;--b-green:#176557;color:var(--b-ink);font:650 16px/1.4 system-ui,-apple-system,"PingFang SC",sans-serif}.bonus button{font:inherit;min-height:46px;padding:7px 14px;border:1px solid #8ab29b;border-bottom-width:3px;border-radius:11px;background:#eaf3db;color:var(--b-ink);touch-action:manipulation;cursor:pointer}.bonus button:disabled{opacity:.68;cursor:default}.bonus button:focus-visible{outline:3px solid #fcc85d;outline-offset:2px}.bonus .bonus-primary{background:var(--b-green);color:white;border-color:#0c443d}.bonus .bonus-primary:active,.bonus button[aria-pressed=true]{background:#f7cb61;color:#32270e;border-color:#996f2d}.bonus h2,.bonus h3,.bonus h4,.bonus p{margin:0}.bonus-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 12px;margin:0 0 8px;background:#e5f0da;border-radius:13px;min-height:56px}.bonus-head h2{font-size:clamp(21px,4.1vw,33px);line-height:1.05}.bonus-kicker{color:#476756;font-size:.76em}
+.bonus-board{position:relative;height:clamp(245px,56svh,540px);border-radius:19px;overflow:hidden;border:1px solid #6da8a6;background:#accfbd;isolation:isolate}.bonus-board canvas{width:100%;height:100%;display:block;touch-action:none}.bonus-status{position:absolute;inset:9px 9px auto;display:flex;justify-content:space-between;align-items:start;gap:5px;pointer-events:none}.bonus-status output{display:block;min-width:0;background:#122f36e8;color:#fff7d8;padding:6px 9px;border-radius:9px;font-size:clamp(11px,2.3vw,16px);font-variant-numeric:tabular-nums}.bonus-status output:empty{display:none}.bonus-status #bonus-alert{background:#ffe3a1;color:#3e391e}.bonus-cover{position:absolute;inset:0;display:grid;place-items:center;padding:10px;background:#10353954;overflow:auto}.bonus-card{width:min(100%,510px);padding:clamp(12px,2.5vw,23px);border-radius:16px;background:var(--b-light);border:1px solid #ebe0b4;box-shadow:0 12px 32px #112e3860;text-align:left}.bonus-card h3{font-size:clamp(21px,3.8vw,35px);line-height:1.1}.bonus-card p{margin:6px 0 10px;max-width:48ch;color:#355757}.bonus-card h4{font-size:.85em}.bonus-card ol{margin:3px 0 10px;padding-left:24px;line-height:1.25;font-size:.85em}.bonus-card li:last-child{margin-bottom:3px}
+.bonus-controls{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:7px;margin-top:8px;padding:8px 10px;border-radius:13px;background:var(--b-light);border:1px solid #e2d7b4}.bonus-controls p{font-size:14px;color:#2b5b57;flex:1;min-width:min(100%,190px)}#bonus-runner{display:flex;flex-wrap:wrap;gap:6px}#bonus-runner button{min-width:49px}#bonus-hook{touch-action:none;user-select:none;-webkit-user-select:none}#bonus-fire{min-width:99px}
+#bonus-flare{position:absolute;inset:0;pointer-events:none;border-radius:inherit;opacity:0;box-shadow:inset 0 0 36px #ffd66e}
+#bonus-flare[data-kind=damage],#bonus-flare[data-kind=hull]{box-shadow:inset 0 0 36px #e97b61}
+@media(max-height:700px) and (orientation:landscape){.bonus-board{height:clamp(225px,52svh,380px)}.bonus-head{padding:5px 9px}.bonus-controls{margin-top:6px;padding:4px 7px}}
+@media(max-width:520px){.bonus-board{height:clamp(265px,51svh,440px)}.bonus button{padding-inline:9px}.bonus-controls p{flex-basis:100%}.bonus-card p{font-size:.85em}.bonus-card ol{font-size:.78em}}
+</style>
+<script defer src="cloud-listening.js?v=21bd75c829b8"></script>
 </head>
 <body data-game="listening">
 <main>
@@ -25,7 +33,7 @@ header,.links,.status,.settings,.actions{display:flex;align-items:center;gap:12p
     <div><p class="eyebrow">晴芽守卫</p><h1 id="title">晴芽英语小游戏</h1></div>
     <nav class="links" aria-label="小游戏"><a href="index.html">晴芽守卫</a><a href="bridge.html">云桥冲刺</a><a href="listening.html" id="listen-link">听音接词</a><a href="sentences.html" id="sentence-link">造句挑战</a></nav>
   </header>
-  <section class="stage" aria-label="游戏场景">
+  <section class="stage" id="practice-stage" aria-label="游戏场景">
     <canvas id="harbor" aria-hidden="true"></canvas>
     <div class="fallback-drop" id="fallback" hidden aria-hidden="true"><i>✦</i></div>
     <div class="meter" id="meter" hidden><i></i></div>
@@ -38,7 +46,7 @@ header,.links,.status,.settings,.actions{display:flex;align-items:center;gap:12p
           <label id="grade-label" hidden>年级 <select id="grade" aria-label="年级"><option value="1">1 年级</option><option value="2">2 年级</option><option value="3">3 年级</option><option value="4">4 年级</option><option value="5">5 年级</option></select></label>
           <label id="count-label" hidden>题数 <select id="count" aria-label="每轮题数"><option value="10">10 题</option><option value="20">20 题</option></select></label>
         </div>
-        <div class="actions"><button class="primary" id="start" disabled>正在准备场景</button></div>
+        <div class="actions"><button type="button" id="reward" hidden></button><button class="primary" id="start" disabled>正在准备场景</button></div>
       </div>
     </div>
   </section>
@@ -48,8 +56,42 @@ header,.links,.status,.settings,.actions{display:flex;align-items:center;gap:12p
     <div class="line assembly" id="assembly" hidden aria-label="已选单词"></div>
     <div class="line" id="tiles" hidden aria-label="可用单词"></div>
     <div class="note" id="note" role="status"></div>
-    <div class="actions" id="sentence-actions" hidden><button id="clear">重排</button><button class="primary" id="check">检查句子</button><button class="primary" id="next" hidden>下一句</button></div>
+    <div class="actions" id="sentence-actions" hidden><button id="clear">重排</button><button id="skip">跳过本题</button></div>
   </section>
+<section id="bonus" class="bonus" hidden aria-label="隐藏小游戏">
+  <header class="bonus-head">
+    <div><p class="bonus-kicker">隐藏小游戏</p><h2 id="bonus-title"></h2></div>
+    <button type="button" id="bonus-back">返回结算</button>
+  </header>
+  <div class="bonus-board">
+    <canvas id="bonus-scene" aria-label="隐藏关游戏场景"></canvas>
+    <div class="bonus-status">
+      <output id="bonus-main"></output><output id="bonus-alert"></output><output id="bonus-score"></output>
+    </div>
+    <div id="bonus-flare" aria-hidden="true"></div>
+    <div class="bonus-cover" id="bonus-cover">
+      <div class="bonus-card">
+        <h3 id="bonus-heading"></h3><p id="bonus-detail"></p>
+        <section id="bonus-ranks" hidden aria-label="本机排行榜">
+          <h4>本机排行榜</h4><ol id="bonus-rank-list"></ol>
+        </section>
+        <button type="button" class="bonus-primary" id="bonus-play">开始</button>
+      </div>
+    </div>
+  </div>
+  <div class="bonus-controls" id="bonus-controls" hidden>
+    <p id="bonus-hint"></p>
+    <div id="bonus-sea" hidden><button class="bonus-primary" type="button" id="bonus-fire">开炮</button></div>
+    <div id="bonus-runner" hidden>
+      <button type="button" id="bonus-left">左</button>
+      <button type="button" id="bonus-right">右</button>
+      <button type="button" id="bonus-jump">跳跃</button>
+      <button type="button" id="bonus-slide">滑铲</button>
+      <button type="button" id="bonus-hook">长按钩索</button>
+    </div>
+  </div>
+</section>
+
 </main>
 </body>
 </html>
