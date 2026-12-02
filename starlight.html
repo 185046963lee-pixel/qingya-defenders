@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#173e34">
+  <title>星光派对小游戏</title>
+  <style>
+    *{box-sizing:border-box}body{margin:0;background:#173e34;color:#fff7e0;font:16px system-ui,"PingFang SC","Microsoft YaHei",sans-serif;
+      padding:max(8px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left))}
+    main{width:min(100%,1370px);margin:auto}.bar{min-height:50px;display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:6px}
+    .bar strong{color:#fff3cf}.bar a,button{display:inline-grid;place-items:center;min-height:44px;padding:6px 14px;border-radius:10px;
+      text-decoration:none;color:#173126;background:#f7dd90;font:inherit;font-weight:750;border:0;touch-action:manipulation}
+    .playfield{width:100%;height:min(calc(100svh - 76px),64vw);min-height:250px;position:relative;background:#244d42;border:1px solid #7faa8390;border-radius:15px;overflow:hidden}
+    canvas{display:block;width:100%;height:100%;outline:none;touch-action:none}
+    #loading-layer{position:absolute;inset:0;display:grid;place-content:center;gap:10px;justify-items:center;text-align:center;background:#244d42}
+    progress{width:min(310px,82vw);height:13px;accent-color:#ffcf6d}#status{max-width:80vw}
+    [hidden]{display:none!important}
+    @media(orientation:portrait){.playfield{height:calc(100svh - 76px)}}
+  </style>
+</head>
+<body>
+  <main>
+    <header class="bar"><a href="./">返回转盘</a><strong id="game-name">星光派对</strong></header>
+    <div class="playfield">
+      <canvas id="star-canvas" width="1280" height="720" tabindex="-1" aria-label="星光派对游戏画面"></canvas>
+      <div id="loading-layer">
+        <strong id="status" role="status">正在加载星光派对…</strong>
+        <progress id="progress" max="1" value="0"></progress>
+        <button id="retry" type="button" hidden>重新加载</button>
+      </div>
+    </div>
+  </main>
+  <script>
+    const params=new URLSearchParams(location.search);
+    const games={
+      bridge:["闪电独木桥","MG01_MATH_BRIDGE"],
+      listen:["听音采词","MG04_WORD_CATCH"],
+      ship:["气泡造句船","MG02_BUBBLE_ORDER"],
+      balance:["天平缆车","MG03_BALANCE_CABLE"]
+    };
+    const game=Object.prototype.hasOwnProperty.call(games,params.get("game"))?games[params.get("game")]:games.bridge;
+    const grade=Math.max(1,Math.min(5,parseInt(params.get("grade"),10)||2));
+    const title=document.getElementById("game-name");
+    title.textContent=game[0];
+    document.title=game[0]+" · 星光派对";
+    const canvas=document.getElementById("star-canvas");
+    const status=document.getElementById("status");
+    const progress=document.getElementById("progress");
+    const retry=document.getElementById("retry");
+    retry.onclick=()=>location.reload();
+    function failed(error){
+      status.textContent="小游戏加载失败，请检查网络后重试。";
+      progress.hidden=true;
+      retry.hidden=false;
+      console.error(error);
+    }
+    let player, sceneReady=false, launchStarted=false, launchTimeout;
+    function startSelection(){
+      if(!player || !sceneReady || launchStarted) return;
+      launchStarted=true;
+      try{player.SendMessage("_StarlightServices","StartFromWeb",grade+"|"+game[1]);}
+      catch(error){failed(error);}
+    }
+    window.starlightSceneReady=()=>{
+      sceneReady=true;
+      startSelection();
+    };
+    window.starlightGameLaunched=(id,selectedGrade)=>{
+      if(id!==game[1] || selectedGrade!==grade) return;
+      clearTimeout(launchTimeout);
+      document.getElementById("loading-layer").hidden=true;
+      canvas.dataset.ready="true";
+      canvas.dataset.game=id;
+      canvas.dataset.grade=String(selectedGrade);
+    };
+    const script=document.createElement("script");
+    script.src="web-portal.loader.js";
+    script.onerror=failed;
+    script.onload=()=>{
+      const config={
+        dataUrl:"web-portal.data.unityweb",frameworkUrl:"web-portal.framework.js.unityweb",codeUrl:"web-portal.wasm.unityweb",
+        streamingAssetsUrl:"StreamingAssets",companyName:"AI Company",productName:"Starlight Party",productVersion:"1.0",
+        devicePixelRatio:Math.min(devicePixelRatio||1,1.5),
+        showBanner:(message,kind)=>{if(kind==="error")console.error(message);}
+      };
+      createUnityInstance(canvas,config,value=>{
+        progress.value=value;
+        status.textContent="正在加载"+game[0]+" "+Math.round(value*100)+"%";
+      }).then(instance=>{
+        player=instance;
+        status.textContent="正在进入"+game[0]+"…";
+        launchTimeout=setTimeout(()=>failed(new Error("Starlight scene did not start")),30000);
+        startSelection();
+      }).catch(failed);
+    };
+    document.body.append(script);
+  </script>
+</body>
+</html>

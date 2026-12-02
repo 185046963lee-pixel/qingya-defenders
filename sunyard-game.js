@@ -41,8 +41,8 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
   const MAX_GATE = 1;
   const PLANTS = {
     pea: { name:"豌豆射手", cost:30, health:54, interval:.86, damage:13, unlock:1 },
-    frost: { name:"冰铃", cost:45, health:54, interval:1.08, damage:10, slow:2.35, unlock:2 },
-    berry: { name:"火毒莓", cost:60, health:63, interval:1.34, damage:22, splash:16, poison:9, unlock:2 },
+    frost: { name:"冰铃", cost:30, health:54, interval:1.08, damage:10, slow:2.35, unlock:2 },
+    berry: { name:"火毒莓", cost:30, health:63, interval:1.34, damage:22, splash:16, poison:9, unlock:2 },
     gun: { name:"豌豆机枪射手", cost:100, health:81, interval:.22, damage:25, unlock:3 },
     mine: { name:"救急地雷", cost:0, health:1, unlock:1 }
   };
@@ -53,8 +53,8 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     shield: { name:"盾牌僵尸", speed:14.1, health:40, shield:39, bite:14 },
     brute: { name:"重装僵尸", speed:10.2, health:128, bite:24, chill:.76 },
     ram: { name:"冲锋重甲", model:"brute", speed:20.5, health:284, shield:46, bite:27 },
-    cinder: { name:"熔岩甲僵尸", model:"guard", speed:6.3, health:76, bite:14, weak:"frost", badge:"仅冰铃", accent:0xf48541 },
-    spore: { name:"孢子甲僵尸", model:"shield", speed:6.1, health:97, bite:14, weak:"berry", badge:"仅火毒", accent:0x9e6be0 },
+    cinder: { name:"熔岩甲僵尸", model:"guard", speed:6.3, health:76, bite:14, weak:"frost", offElementScale:.2, badge:"怕冰铃", accent:0xf48541 },
+    spore: { name:"孢子甲僵尸", model:"shield", speed:6.1, health:97, bite:14, weak:"berry", offElementScale:.2, badge:"怕火毒", accent:0x9e6be0 },
     convoy: { name:"压阵重甲", model:"brute", speed:9, health:249, bite:26, weak:"gun", badge:"仅机枪", accent:0xe0aa58 }
   };
   const WAVES = [
@@ -236,8 +236,15 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
       return true;
     }
 
+    function damageScale(enemy,source) {
+      const {weak,offElementScale=0}=TYPES[enemy.type];
+      return !weak || weak===source?1:offElementScale;
+    }
+
     function hurt(enemy,amount,source,bypass=false) {
-      if(enemy.health<=0 || (TYPES[enemy.type].weak && TYPES[enemy.type].weak!==source)) return;
+      if(enemy.health<=0) return;
+      amount*=damageScale(enemy,source);
+      if(amount<=0) return;
       const absorbed=bypass?0:Math.min(enemy.shield,amount);
       enemy.shield-=absorbed;
       enemy.health-=amount-absorbed;
@@ -300,7 +307,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
         }
       }
       for(const enemy of state.enemies) {
-        if(enemy.poisonUntil>state.time) enemy.health-=PLANTS.berry.poison*dt;
+        if(enemy.poisonUntil>state.time) enemy.health-=PLANTS.berry.poison*damageScale(enemy,"berry")*dt;
         if(enemy.health<=0) continue;
         const spec=TYPES[enemy.type];
         const target=state.plants.find(p=>p.kind!=="mine" && p.health>0 &&
@@ -874,6 +881,25 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
   "use strict";
   const {SIZE,PLANTS,WAVES,LEVELS,TOTAL_QUESTIONS,REWARD,createGame}=window.Sunyard;
   const el=id=>document.getElementById(id);
+  const inParty=location.protocol!=="file:" && location.pathname.endsWith("/sunyard.html");
+  const progressKey="starlight-party:sunyard-level";
+  function savedLevel() {
+    if(!inParty) return 1;
+    for(const source of ["localStorage","sessionStorage"]){
+      try{
+        const level=Number(window[source].getItem(progressKey));
+        if(Number.isInteger(level) && level>=1) return Math.min(LEVELS.length,level);
+      }catch{}
+    }
+    return 1;
+  }
+  function unlockNextLevel(level) {
+    if(!inParty || level>=LEVELS.length || savedLevel()>=level+1) return;
+    for(const source of ["localStorage","sessionStorage"]){
+      try{window[source].setItem(progressKey,String(level+1));return;}catch{}
+    }
+  }
+
   let render;
   try {
     render=window.SunyardArt.makeBoard(el("scene"));
@@ -1283,7 +1309,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
       else if(s.battleCleared) warning="僵尸已清空，还有 "+(TOTAL_QUESTIONS-s.attempts)+" 题。";
       else if(s.level===3 && s.wave===1 && s.gunGifts>0) warning="把免费机枪放到第 3 路，挡住压阵重甲。";
       else if(counter && !(closest?.y>415)){
-        const names={cinder:"熔岩甲，用冰铃",spore:"孢子甲，用火毒莓",convoy:"压阵重甲，用机枪"};
+        const names={cinder:"熔岩甲，用冰铃打得更快",spore:"孢子甲，用火毒莓打得更快",convoy:"压阵重甲，用机枪"};
         warning="第 "+(counter.lane+1)+" 路有"+names[counter.type]+"。";
       }
       else if(closest) warning="第 "+(closest.lane+1)+" 路的僵尸"+(closest.y>415?"接近护栏！":"最靠近左侧。");
@@ -1295,6 +1321,8 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
   }
 
   function overlay(title,copy,action,grade) {
+    el("curtain").classList.remove("party-result");
+    el("party-next").hidden=true;
     el("curtain").hidden=false;
     setText(el("overlay-title"),title);
     setText(el("overlay-copy"),copy);
@@ -1319,7 +1347,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     setText(el("pause"),"暂停");
     question();
     feedback(level===3?"开局和第三波各送一株机枪，额外购买每株 100 阳光。":
-      level===2?"熔岩甲用冰铃，孢子甲用火毒莓。":"答对一题收 30 阳光。每关至少答对 15 题。");
+      level===2?"冰铃、火毒莓各 30 阳光。普通豌豆对护甲怪造成五分之一伤害。":"答对一题收 30 阳光。每关至少答对 15 题。");
     audio.setMusic(game.state.wave);
     banner("第 "+level+" 关 · 第 1 波 · 口算");
     updateHud();
@@ -1336,8 +1364,13 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     [...el("choices").children].forEach(node=>{node.disabled=true;});
     el("clear").disabled=true;
     if(won){
+      unlockNextLevel(s.level);
       const reward=s.level===1?"解锁冰铃和火毒莓！":s.level===2?"解锁机枪射手，下关首株免费！":"三关全部守住了！";
       overlay("第 "+s.level+" 关通过",reward+" "+score,last?"从第一关再玩":"进入第 "+(s.level+1)+" 关",last);
+      if(inParty){
+        el("curtain").classList.add("party-result");
+        el("party-next").hidden=false;
+      }
     }else if(reason==="quiz"){
       overlay("答题还差一点","这一关至少要答对 15 题。"+score,"重试第 "+s.level+" 关",false);
     }else{
@@ -1373,7 +1406,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
   el("start").addEventListener("click",()=>{
     if(paused){pause(false);return;}
     const state=game?.state;
-    const level=state?.level??1;
+    const level=state?.level??savedLevel();
     start(state?.mode==="won"?(level%LEVELS.length)+1:level);
   });
   el("pause").addEventListener("click",()=>pause(!paused));
@@ -1432,7 +1465,13 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
   el("loading").hidden=true;
   el("overlay-copy").hidden=false;
   el("level-select").hidden=false;
-  setText(el("start"),"开始守卫");
+  if(inParty){
+    el("party-home").hidden=false;
+    const grade=Number(new URLSearchParams(location.search).get("grade"));
+    if(Number.isInteger(grade) && grade>=1 && grade<=5) el("grade").value=String(grade);
+  }
+  const openingLevel=savedLevel();
+  setText(el("start"),openingLevel===1?"开始守卫":"继续第 "+openingLevel+" 关");
   el("start").disabled=false;
   requestAnimationFrame(frame);
 })();
