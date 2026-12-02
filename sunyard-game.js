@@ -385,7 +385,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     return {state,update,place,unlocked,canPlant,plantCost,answerMath,answerEnglish};
   }
 
-  const api={SIZE,REWARD,MAX_GATE,PLANTS,TYPES,WAVES,LEVELS,WORDS,TOTAL_QUESTIONS,createGame};
+  const api={SIZE,REWARD,MAX_GATE,PLANTS,TYPES,WAVES,LEVELS,WORDS,TOTAL_QUESTIONS,arithmetic,createGame};
   root.Sunyard=api;
   if(typeof module!=="undefined" && module.exports) module.exports=api;
 })(globalThis);

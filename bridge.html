@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#0e312f">
+  <title>云桥冲刺 · 晴芽守卫</title>
+  <style>
+   :root{font-family:system-ui,"PingFang SC","Microsoft YaHei",sans-serif;color:#f9f1d6;background:#0e312f;--amber:#f3c768}
+   *{box-sizing:border-box}body{margin:0;min-height:100vh;min-height:100svh;padding:max(10px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));background:radial-gradient(ellipse at 42% 0%,#245d4e 0,#102f30 70%)}
+   button,select,a{font:inherit;touch-action:manipulation}button,a{cursor:pointer}a{color:inherit}
+   button:focus-visible,a:focus-visible,select:focus-visible{outline:3px solid #fff09d;outline-offset:3px}
+   [hidden]{display:none!important}
+   main{max-width:1370px;margin:auto}
+   header{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:50px;margin-bottom:8px}
+   header a,.icon-button{background:#215144;border:1px solid #80a38872;padding:7px 14px;border-radius:10px;min-height:44px;display:inline-flex;align-items:center;color:#f6edd5;text-decoration:none;font-weight:680}
+   .icon-button:disabled{opacity:.47;cursor:default}
+   h1{font-size:clamp(22px,3vw,32px);line-height:1.12;letter-spacing:.08em;margin:0}
+   .head-actions{display:flex;gap:6px}
+   .board{position:relative;background:#a4c9ba;border:1px solid #9cb07e;border-radius:20px;isolation:isolate;overflow:hidden;box-shadow:0 15px 32px #05292766;min-height:430px;height:min(77svh,68vw,750px)}
+   canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+   .hud{position:absolute;inset:0 0 auto;padding:13px 16px;display:grid;grid-template-columns:1fr minmax(190px,345px) 1fr;align-items:start;gap:8px;pointer-events:none}
+   .chip,.task{background:#153f36ed;border:1px solid #e0d68c7d;border-radius:14px;box-shadow:0 4px 15px #193e3360}
+   .chip{justify-self:start;color:#fff1bd;font-weight:790;padding:7px 12px;white-space:nowrap}
+   .task{text-align:center;padding:7px 10px 9px}.task strong{display:block;font-size:clamp(27px,4.1vw,46px);line-height:1.15;white-space:nowrap}
+   .task small{letter-spacing:.12em;color:#e4ecd4;font-weight:780;font-size:.75rem}
+   .timer{text-align:center;justify-self:end;min-width:83px}.timer time{display:block;font-size:1.52rem;font-weight:870;font-variant-numeric:tabular-nums}
+   .timer em{font-style:normal;font-size:.73rem}.timer[data-urgent=true]{background:#853d31;color:#fff1db}
+   .meter{height:5px;overflow:hidden;background:#aabb9560;border-radius:999px;margin:7px 1px 0}
+   #fill{width:100%;height:100%;transform-origin:left;display:block;background:#f0c966}
+   .answers{position:absolute;bottom:12px;left:50%;transform:translateX(-50%);width:min(620px,calc(100% - 34px));padding:9px;border-radius:16px;background:#153e37ef;border:1px solid #d4dc9c88;box-shadow:0 3px 19px #193e3380}
+   .lanes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+   .lanes button{border:2px solid transparent;border-bottom-color:#1a344246;border-radius:11px;color:#233533;font-weight:900;font-size:clamp(21px,3.1vw,32px);min-height:54px;padding:4px}
+   .lanes button:nth-child(1){background:#92dfc4}.lanes button:nth-child(2){background:#f4cc76}.lanes button:nth-child(3){background:#c5bffa}
+   .lanes button[aria-pressed=true]{border-color:#fff6d3;box-shadow:0 0 0 2px #edc971;transform:translateY(-3px)}
+   .lanes button:disabled{opacity:.70;cursor:default}
+   .hint{text-align:center;color:#e8eacb;font-size:.78rem;margin:0 0 6px;font-weight:650;min-height:1.25em}
+   .overlay{position:absolute;inset:0;display:grid;place-items:center;background:linear-gradient(180deg,#163e315c,#0b292b99);padding:12px}
+   .dialog{background:#fff4d8;color:#173c33;border:1px solid #fff5cd;border-radius:18px;padding:20px 24px;text-align:center;width:min(100%,405px);box-shadow:0 15px 42px #123827a0}
+   .dialog h2{font-size:clamp(25px,4vw,38px);margin:0 0 7px;line-height:1.1}.dialog p{line-height:1.45;margin:8px 0 13px}
+   .dialog label{display:flex;align-items:center;gap:9px;justify-content:center;font-size:.91rem;font-weight:760;margin-bottom:10px}
+   .dialog select{background:#e7efcf;color:#173c33;border:1px solid #aabf8b;border-radius:8px;min-height:44px;padding:5px 10px}
+   .primary{min-height:49px;background:#f5c865;color:#352803;border:1px solid #af7c31;border-bottom-width:3px;border-radius:11px;padding:3px 23px;font-weight:850}
+   .primary:disabled{opacity:.63;cursor:default}
+   footer{margin:10px 3px 0;color:#d4e4c3;font-size:.82rem;text-align:right}
+   @media(max-width:660px){header a,.icon-button{padding:4px 8px;font-size:.78rem}header h1{letter-spacing:0}.hud{padding:8px;grid-template-columns:auto minmax(0,1fr) auto}.chip,.task{border-radius:10px}.chip{padding:5px 7px;font-size:.70rem}.timer{min-width:56px}.timer time{font-size:1.15rem}.timer em{font-size:.65rem}.dialog{padding:13px 14px}}
+   @media(orientation:portrait){.board{height:min(76svh,630px)}}
+   @media(orientation:landscape) and (max-height:560px){header{min-height:42px;margin-bottom:5px}.board{min-height:250px;height:calc(100svh - 76px)}.hud{padding:6px 9px}.task{padding:3px 5px}.task strong{font-size:26px}.chip{padding:4px 8px}.answers{bottom:5px;padding:5px}.lanes button{min-height:44px}.hint{margin-bottom:2px}.dialog{padding:7px 14px}.dialog p{margin:3px 0 5px}.dialog label{margin-bottom:5px}.dialog h2{font-size:24px}}
+  </style>
+  <script defer src="cloud-bridge.js?v=976bb9dd911c"></script>
+</head>
+<body>
+ <main>
+  <header>
+    <a href="./" aria-label="返回晴芽守卫">‹ 晴芽守卫</a>
+    <h1>云桥冲刺</h1>
+    <div class="head-actions"><button type="button" id="pause-run" class="icon-button" disabled>暂停</button><button type="button" id="sound-run" class="icon-button" aria-pressed="true">声音开</button></div>
+  </header>
+  <section class="board" aria-label="云桥跑道">
+    <canvas id="bridge-scene" aria-label="三条车道的 3D 木桥和答案门"></canvas>
+    <div class="hud" id="hud" hidden>
+      <div class="chip" id="run-progress">第 1 / 20 题</div>
+      <div class="task"><small>选择正确的门</small><strong id="run-question"></strong><div class="meter"><i id="fill"></i></div></div>
+      <div class="chip timer" id="time-box"><time id="run-time">6.0</time><em>秒到门前</em></div>
+    </div>
+    <div class="answers" id="answers" hidden>
+      <p class="hint" id="run-hint" aria-live="polite">点答案换道，跑到门前时判定。</p>
+      <div class="lanes"><button type="button" aria-pressed="false"></button><button type="button" aria-pressed="false"></button><button type="button" aria-pressed="false"></button></div>
+    </div>
+    <div class="overlay" id="run-overlay">
+      <div class="dialog">
+        <h2 id="run-title">云桥冲刺</h2>
+        <p id="run-message">正在加载云桥场景…</p>
+        <label id="run-grade-row" for="run-grade" hidden>练习年级 <select id="run-grade">
+          <option value="1">一年级</option><option value="2" selected>二年级</option><option value="3">三年级</option><option value="4">四年级</option><option value="5">五年级</option>
+        </select></label>
+        <button class="primary" id="run-start" type="button" disabled>加载中…</button>
+      </div>
+    </div>
+  </section>
+  <footer>口算积分 <strong id="run-score">0</strong></footer>
+ </main>
+</body>
+</html>
