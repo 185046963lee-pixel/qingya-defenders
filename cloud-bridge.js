@@ -392,7 +392,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
 (function(root){
   "use strict";
   const {arithmetic}=typeof module==="undefined"?root.Sunyard:require("./rules.js");
-  const COUNT=20, SECONDS=6;
+  const COUNT=20, SECONDS=5;
   function questions(grade,rng=Math.random){
     let seed=Math.floor(rng()*4294967296)>>>0;
     function nextRandom(){
@@ -630,7 +630,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
       if(state?.lane!==null && state?.lane!==undefined)targetX=laneX[state.lane];
       if(moving)renderX+=(targetX-renderX)*(1-Math.exp(-delta*12));
       if(gone && state.lane!==null)renderX=targetX;
-      const distance=((state?.index||0)*6+t)*5.65;
+      const seconds=root.CloudBridge.SECONDS; const speed=33.9/seconds; const distance=((state?.index||0)*seconds+t)*speed;
       const shift=distance%pitch;
       const darkRow=gone?(state.lane??1):-1;
       for(let i=0;i<rangeCount;i++){
@@ -651,10 +651,10 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
       glints.forEach(({x,z,width},i)=>item(currents,i,x,-2.46,9-((z+118-(distance*.3)%118)%118),width,.012,.038));
       currents.instanceMatrix.needsUpdate=true;
       const front=gates[active].root, rear=gates[1-active].root;
-      front.position.z=-(6-t)*5.65;
+      front.position.z=-(seconds-t)*speed;
       front.visible=true;
       rear.visible=hasGate && (state?.index||0)>0 && t<1.45;
-      rear.position.z=t*5.65;
+      rear.position.z=t*speed;
       trap.visible=gone&&fall<.95;
       trap.position.set(laneX[state?.lane??1],-.12-fall*.43,-.32);
       trap.rotation.x=-Math.min(1.48,fall*4.6);
@@ -806,7 +806,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
   window.addEventListener("pagehide",()=>togglePause(true));
   grade.value=String(Math.min(5,Math.max(1,Number(read(gradeKey))||2)));
   get("run-score").textContent=score;
-  show("云桥冲刺","每道门给你 6 秒。选错或超时会掉下桥。连过 20 道门，得 1 积分。","开始冲刺",true);
+  show("云桥冲刺",`每道门给你 ${SECONDS} 秒。选错或超时会掉下桥。连过 20 道门，得 1 积分。`,"开始冲刺",true);
   start.disabled=false;
   function frame(now){
     const delta=stamp===undefined?0:Math.max(0,(now-stamp)/1000);
