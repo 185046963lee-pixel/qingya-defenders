@@ -26,7 +26,84 @@ header,.links,.status,.settings,.actions{display:flex;align-items:center;gap:12p
 @media(max-width:520px){.bonus-board{height:clamp(265px,51svh,440px)}.bonus button{padding-inline:9px}.bonus-controls p{flex-basis:100%}.bonus-card p{font-size:.85em}.bonus-card ol{font-size:.78em}}
 </style>
 
-</head>
+<script src="../art/art-pack.js?v=20261206"></script>
+<script>
+(function(root){
+  "use strict";
+  const images=root.SunnyGeneratedArt??{};
+  const source=id=>images[id]??"";
+  const backgrounds={
+    home:"home",post:"post",beaver:"beaver",gate:"gate",light:"light",star:"star",tide:"tide",draw:"draw",relay:"relay",
+    lost:"lost",orchard:"orchard",bridge:"bridge",listening:"listening",sentences:"sentences",garden:"garden",
+    apple:"apple",sea:"sea",escape:"escape"
+  };
+  function css(id){return source(id)?"url("+source(id)+")":"none";}
+  function element(id,style=""){
+    const img=document.createElement("img");
+    img.className=style;img.alt="";img.decoding="async";img.draggable=false;
+    if(source(id))img.src=source(id);
+    return img;
+  }
+  function prop(id,style="game-prop"){return element("prop-"+id,style);}
+  function scene(id){return "scene-"+(backgrounds[id]??"home");}
+  function background(node,id){
+    if(node)node.style.setProperty("--game-art",css(scene(id)));
+  }
+  const textures=new Map();
+  let revision=0;
+  function texture(T,id,repeatX=1,repeatY=1){
+    if(!source(id))return null;
+    const identity=[id,repeatX,repeatY].join(":");
+    if(!textures.has(identity)){
+      const map=new T.TextureLoader().load(source(id),()=>{revision++;});
+      map.colorSpace=T.SRGBColorSpace;
+      if(repeatX!==1||repeatY!==1){map.wrapS=map.wrapT=T.RepeatWrapping;map.repeat.set(repeatX,repeatY);}
+      textures.set(identity,map);
+    }
+    return textures.get(identity);
+  }
+  function sprite(T,parent,id,x,y,z,w,h=w,flip=false){
+    const map=texture(T,"prop-"+id);
+    if(!map)return null;
+    const material=new T.SpriteMaterial({map,transparent:true,alphaTest:.12,depthWrite:true,toneMapped:false});
+    const card=new T.Sprite(material);
+    card.position.set(x,y,z);card.scale.set(flip?-w:w,h,1);
+    card.userData.artId=id;
+    parent.add(card);
+    return card;
+  }
+  function backdrop(T,scene,key){
+    const map=texture(T,"scene-"+key);
+    if(map)scene.background=map;
+  }
+  function replaceVisual(T,rootNode,id,x,y,z,w,h=w){
+    if(!source("prop-"+id))return null;
+    for(const object of rootNode.children)object.visible=false;
+    return sprite(T,rootNode,id,x,y,z,w,h);
+  }
+  const sprites=new Map();
+  let serial=0;
+  function draw(canvas,id,{fill="#fff8e4",fraction=.84}={}){
+    if(!source(id))return false;
+    let image=sprites.get(id);
+    if(!image){image=element(id);sprites.set(id,image);}
+    const ticket=++serial;canvas.dataset.artTicket=ticket;
+    const render=()=>{
+      if(canvas.dataset.artTicket!==String(ticket))return;
+      const ctx=canvas.getContext("2d"),size=Math.min(canvas.width,canvas.height)*fraction;
+      if(fill){ctx.fillStyle=fill;ctx.fillRect(0,0,canvas.width,canvas.height);}
+      else ctx.clearRect(0,0,canvas.width,canvas.height);
+      ctx.drawImage(image,(canvas.width-size)/2,(canvas.height-size)/2,size,size);
+    };
+    if(image.complete&&image.naturalWidth)render();
+    else image.addEventListener("load",render,{once:true});
+    return true;
+  }
+  root.GameArt={source,css,element,prop,scene,background,texture,sprite,backdrop,replaceVisual,draw,revision:()=>revision};
+})(window);
+
+</script>
+<style>.cover,.overlay{backdrop-filter:blur(1px)}</style></head>
 <body data-game="sentences">
 <main>
   <header>
@@ -360,6 +437,7 @@ window.CloudEnglishAudio={1:{file:"data:audio/mpeg;base64,SUQzBAAAAAAAIlRTU0UAAA
     const scene=new T.Scene();
     const colors={apple:0xbce4ce,sea:0x63b6bb,escape:0xa7dce5};
     scene.background=new T.Color(colors[mode]);
+    root.GameArt.backdrop(T,scene,mode);
     scene.add(new T.HemisphereLight(0xfff0d4,0x586e94,2.45));
     const light=new T.DirectionalLight(0xffe7b1,2);
     light.position.set(-8,12,9);
@@ -391,6 +469,9 @@ window.CloudEnglishAudio={1:{file:"data:audio/mpeg;base64,SUQzBAAAAAAAIlRTU0UAAA
     const water=material(0x338e9d);
     const planks=[material(0xe8a460),material(0xc58a57),material(0xdb9b5c)];
     const wood=material(0x804c40);
+    water.map=root.GameArt.texture(T,"material-water",6,6);
+    wood.map=root.GameArt.texture(T,"material-rosewood");
+    planks.forEach(piece=>piece.map=root.GameArt.texture(T,"material-wood"));
     const lightGreen=material(0x86bd57);
     const midGreen=material(0x478f65);
     const pine=material(0x34685d);
@@ -443,6 +524,7 @@ window.CloudEnglishAudio={1:{file:"data:audio/mpeg;base64,SUQzBAAAAAAAIlRTU0UAAA
       blade.moveTo(-.09,.36);blade.lineTo(.065,.36);blade.quadraticCurveTo(.25,1.18,.19,1.63);
       blade.quadraticCurveTo(.11,1.34,-.09,.36);
       mesh(sword,new T.ShapeGeometry(blade,9),material(0xe5edf0,{side:T.DoubleSide}),0,0,.01);
+      root.GameArt.replaceVisual(T,body,mode==="apple"?"samurai":"runner",0,1.17,.12,2.30);
       return {body,arm};
     }
     function appleEnvironment(){
@@ -475,12 +557,14 @@ window.CloudEnglishAudio={1:{file:"data:audio/mpeg;base64,SUQzBAAAAAAAIlRTU0UAAA
         const x=(i-11.5)*.73;
         for(const side of [-1,1])box(scene,i%3===0?gold:midGreen,x+side*.05,-3.96+(i%4)*.035,.8,.045,.3,.11).rotation.z=side*.36;
       }
+      root.GameArt.replaceVisual(T,tree,"tree",0,-.15,-.9,7.8);
       const fruit=group();
       sphere(fruit,red,-.18,0,0,.57,.66,.54);
       sphere(fruit,red,.18,0,0,.57,.66,.54);
       sphere(fruit,cream,-.23,.25,.45,.17,.24,.065).rotation.z=-.45;
       rod(fruit,wood,0,.68,0,.071,.31).rotation.z=-.24;
       sphere(fruit,midGreen,.29,.77,0,.26,.085,.16).rotation.z=.34;
+      root.GameArt.replaceVisual(T,fruit,"apple",0,0,.03,1.43);
       const aim=mesh(fruit,ring,basic(0xffe7b7),0,0,.57,.15);
       aim.visible=true;
       const slash=mesh(scene,new T.TorusGeometry(1,.052,8,32,Math.PI*1.08),white,0,0,5);
@@ -542,6 +626,7 @@ window.CloudEnglishAudio={1:{file:"data:audio/mpeg;base64,SUQzBAAAAAAAIlRTU0UAAA
       sail.lineTo(.48,.69);sail.quadraticCurveTo(.63,.36,.47,0);sail.closePath();
       mesh(g,new T.ShapeGeometry(sail),material(enemy?0xf27e5b:0xfff4cc,{side:T.DoubleSide}),0,1,-.18);
       sphere(g,gold,0,1.57,-.18,.08);
+      root.GameArt.replaceVisual(T,g,enemy?"pirate":"sail",0,.94,.04,2.20);
       for(let i=0;i<guns;i++){
         const x=(i%2?1:-1)*(.26+Math.floor(i/2)*.085),z=-.43+Math.floor(i/2)*.31;
         const barrel=rod(g,navy,x,.49,z,.064,.38);
@@ -650,7 +735,7 @@ window.CloudEnglishAudio={1:{file:"data:audio/mpeg;base64,SUQzBAAAAAAAIlRTU0UAAA
       runnerCamera=new T.PerspectiveCamera(51,1,.12,115);
       scene.fog=new T.Fog(0xaeD8e0,25,76);
       const cloudMat=material(0xddf2f0);
-      const waterMat=material(0x4c9ab8);
+      const waterMat=material(0x4c9ab8,{map:root.GameArt.texture(T,"material-water",12,12)});
       box(scene,waterMat,0,-3.4,-25,160,.3,160);
       const clouds=group();
       for(let i=0;i<28;i++){
@@ -709,6 +794,8 @@ window.CloudEnglishAudio={1:{file:"data:audio/mpeg;base64,SUQzBAAAAAAAIlRTU0UAAA
           const branch=box(g,planks[1],3.75,-.19,0,4.1,.38,3.0);
           branch.name="turn-branch";
         }
+        if(type==="coin")root.GameArt.replaceVisual(T,g,"coin",0,.78,0,.62);
+        if(type==="boost")root.GameArt.replaceVisual(T,g,"boost",0,.86,.03,.93);
         return g;
       })]));
       return function draw(s,time){
@@ -1380,6 +1467,7 @@ window.CloudEnglishAudio={1:{file:"data:audio/mpeg;base64,SUQzBAAAAAAAIlRTU0UAAA
     renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));
     renderer.setClearColor(0xbbdfdf);
     const scene=new T.Scene();
+    root.GameArt.backdrop(T,scene,listening?"listening":"sentences");
     scene.fog=new T.FogExp2(0xb9dfe0,.034);
     const camera=new T.PerspectiveCamera(40,1,.1,110);
     scene.add(new T.HemisphereLight(0xfff3cb,0x307e89,2.45));
@@ -1398,6 +1486,11 @@ window.CloudEnglishAudio={1:{file:"data:audio/mpeg;base64,SUQzBAAAAAAAIlRTU0UAAA
     const rod=(parent,mat,x,y,z,top,bottom,h,n=12)=>mesh(parent,new T.CylinderGeometry(top,bottom,h,n),mat,x,y,z);
     const sphere=(parent,mat,x,y,z,r)=>mesh(parent,new T.SphereGeometry(r,12,8),mat,x,y,z);
     const group=parent=>{const g=new T.Group();parent.add(g);return g;};
+    material.water.map=root.GameArt.texture(T,"material-water",12,12);
+    material.deck.map=root.GameArt.texture(T,"material-wood");
+    material.wood.map=root.GameArt.texture(T,"material-rosewood");
+    material.cloth.map=root.GameArt.texture(T,"material-linen");
+    material.hull.map=root.GameArt.texture(T,"material-rosewood");
     const water=mesh(scene,new T.PlaneGeometry(180,180),material.water,0,-.44,0);
     water.rotation.x=-Math.PI/2;
     const islands=group(scene);
@@ -1450,6 +1543,8 @@ window.CloudEnglishAudio={1:{file:"data:audio/mpeg;base64,SUQzBAAAAAAAIlRTU0UAAA
         const a=j*Math.PI/2;
         sphere(basket,color,Math.sin(a)*.51,.23,Math.cos(a)*.51,.10);
       }
+      const icon=root.GameArt.replaceVisual(T,basket,"word-basket",0,.6,.12,1.43);
+      if(icon)icon.material.color.setHex(accents[i]).lerp(new T.Color(0xffffff),.65);
       baskets.push(basket);
     });
     else{
@@ -1468,6 +1563,7 @@ window.CloudEnglishAudio={1:{file:"data:audio/mpeg;base64,SUQzBAAAAAAAIlRTU0UAAA
     }
     shape.closePath();
     mesh(token,new T.ExtrudeGeometry(shape,{depth:.12,bevelEnabled:true,bevelSegments:2,steps:1,bevelSize:.045,bevelThickness:.05}),material.gold,0,0,-.07);
+    root.GameArt.replaceVisual(T,token,"star",0,0,0,1.09);
     const sparks=Array.from({length:16},()=>sphere(scene,material.gold,0,0,0,.058));
     const ship=group(scene);
     const steps=Array.from({length:4},()=>group(ship));
