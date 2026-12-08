@@ -56,12 +56,11 @@
 @media(max-width:520px){.bonus-board{height:clamp(265px,51svh,440px)}.bonus button{padding-inline:9px}.bonus-controls p{flex-basis:100%}.bonus-card p{font-size:.85em}.bonus-card ol{font-size:.78em}}
 </style>
 
-<script src="../art/art-pack.js?v=20261206"></script>
+<script src="../scenes/bridge.js?v=20261208"></script>
 <script>
 (function(root){
   "use strict";
-  const images=root.SunnyGeneratedArt??{};
-  const source=id=>images[id]??"";
+  const source=id=>root.SunnyGeneratedArt?.[id]??"";
   const backgrounds={
     home:"home",post:"post",beaver:"beaver",gate:"gate",light:"light",star:"star",tide:"tide",draw:"draw",relay:"relay",
     lost:"lost",orchard:"orchard",bridge:"bridge",listening:"listening",sentences:"sentences",garden:"garden",
@@ -133,11 +132,199 @@
 })(window);
 
 </script>
-<style>.cover,.overlay{backdrop-filter:blur(1px)}</style></head>
+<style>.adventure-round,.adventure-tutorial{margin:10px 0;padding:10px 12px;background:#f8efd8;color:#25453b;border:1px solid #bdc5a4;border-radius:12px}.adventure-round{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;text-align:left;font-size:14px}.adventure-round a,.adventure-tutorial summary{color:#265f4e;font-weight:750}.adventure-tutorial{font-size:14px;text-align:left}.adventure-tutorial p{margin:8px 0}.adventure-tutorial-actions{display:flex;gap:6px;flex-wrap:wrap}.adventure-tutorial button{min-height:44px}.adventure-tutorial[data-complete]{background:#dff3d5}.adventure-tutorial[open]{max-height:32vh;overflow:auto}#tiles button,#assembly button,#sentence-replay{min-height:44px;touch-action:manipulation}</style><script>window.WorkshopReturnPage='../index.html'; (function(root){
+  "use strict";
+  const key="sunny-workshop:adventure:v1";
+  const games={
+    garden:{title:"晴芽守卫",subject:"口算与拼词",minutes:"4–6 分钟",gradeMax:5,art:"garden"},
+    sentences:{title:"造句挑战",subject:"英语句子排序",minutes:"3–5 分钟",gradeMax:5,art:"sentences"},
+    bridge:{title:"云桥冲刺",subject:"数学口算",minutes:"2 分钟",gradeMax:5,art:"bridge"},
+    listening:{title:"听音接词",subject:"英语词义",minutes:"2 分钟",art:"listening"},
+    post:{title:"萤火邮局",subject:"分组与除法",minutes:"2 分钟"},
+    star:{title:"星图修理站",subject:"图形与坐标",minutes:"3 分钟"},
+    tide:{title:"潮汐送信",subject:"周期与路线",minutes:"3 分钟"},
+    draw:{title:"你画我猜",subject:"英语词义与表达",minutes:"3 分钟"},
+    beaver:{title:"河狸取石",subject:"减法策略",minutes:"3 分钟"},
+    gate:{title:"星门拼图",subject:"空间观察",minutes:"2 分钟"},
+    light:{title:"港口调度",subject:"反应与规划",minutes:"2 分钟"},
+    lost:{title:"失物侦探",subject:"位置记忆",minutes:"3 分钟"},
+    orchard:{title:"果园订单站",subject:"英语与数量",minutes:"3 分钟"},
+    relay:{title:"闪电练习串",subject:"节奏模仿",minutes:"2 分钟"}
+  };
+  const defaults={version:1,rounds:[],current:null,reviews:[],plan:null};
+  let cached;
+  function read(){
+    try{
+      const saved=JSON.parse(root.localStorage.getItem(key));
+      if(saved?.version===1&&Array.isArray(saved.rounds)&&Array.isArray(saved.reviews))return saved;
+    }catch{}
+    return cached??structuredClone(defaults);
+  }
+  function write(record){
+    cached=record;
+    let saved=true;
+    try{root.localStorage.setItem(key,JSON.stringify(record));}catch{saved=false;}
+    if(root.dispatchEvent&&root.Event)root.dispatchEvent(new Event("adventure-change"));
+    return saved;
+  }
+  function id(){return root.crypto?.randomUUID?.()??Date.now().toString(36)+"-"+Math.random().toString(36).slice(2);}
+  const text=(value,max=240)=>String(value??"").trim().slice(0,max);
+  const normalize=value=>text(value).normalize("NFKC").replace(/[。.!！?？]/g,"").replace(/\s+/g," ").toLowerCase();
+  function item(raw){
+    const prompt=text(raw?.prompt),answer=text(raw?.answer,180);
+    if(!prompt||!answer)return null;
+    return {prompt,answer,topic:text(raw.topic,48)||"复习",hint:text(raw.hint),source:text(raw.source,60)||"内置题库",
+      correct:raw.correct===true,assisted:raw.assisted===true,timeout:raw.timeout===true};
+  }
+  function begin(game,grade,{daily=false,course=""}={}){
+    const record=read();
+    const session={id:id(),game,grade:Number(grade),daily,course:text(course,60),started:Date.now(),items:[]};
+    record.current={id:session.id,game,grade:session.grade,daily,course:session.course};
+    write(record);
+    return session;
+  }
+  function add(session,raw){const next=item(raw);if(session&&next&&session.items.length<80)session.items.push(next);}
+  function end(session,{score,total,detail="",passed=null}={}){
+    if(!session)return null;
+    const record=read();
+    const existing=record.rounds.find(row=>row.id===session.id);
+    if(existing)return existing;
+    const result={...session,finished:Date.now(),items:session.items.slice(),score:Math.max(0,Number(score)||0),total:Math.max(0,Number(total)||0),detail:text(detail),passed};
+    if(!result.total&&!result.items.length)return null;
+    record.rounds.unshift(result);
+    record.rounds=record.rounds.slice(0,60);
+    if(record.current?.id===session.id)record.current=null;
+    write(record);
+    return result;
+  }
+  function options(answer,nearby){
+    const values=[...new Set([String(answer),...nearby.map(String)])].slice(0,3);
+    for(let i=values.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[values[i],values[j]]=[values[j],values[i]];}
+    return values;
+  }
+  function variant(row){
+    const prompt=row.prompt.replace(/\s+/g,"");
+    const parts=/^(-?\d+)([+−\-×÷])(-?\d+)[=？?]*$/.exec(prompt);
+    if(parts&&(row.topic==="口算"||row.topic==="加减法"||row.topic==="乘除法")){
+      const [,left,op,right]=parts;
+      let a=Number(left),b=Number(right);
+      if(op==="÷"&&b!==0&&a%b===0){
+        const answer=a/b+1;
+        return {...row,prompt:(answer*b)+" ÷ "+b+" = ?",answer:String(answer),hint:"用除数乘商，结果应等于被除数。",changed:true};
+      }
+      if(op==="+"){
+        a+=a+b<19?1:-1;
+        return {...row,prompt:a+" + "+b+" = ?",answer:String(a+b),hint:"从较大的数开始继续数。",changed:true};
+      }
+      if(op==="−"||op==="-"){
+        a++;
+        return {...row,prompt:a+" − "+b+" = ?",answer:String(a-b),hint:"先看被减数，再减去第二个数。",changed:true};
+      }
+      if(op==="×"&&a>0&&b>0&&b<=12){
+        const next=b<9?b+1:b-1;
+        return {...row,prompt:a+" × "+next+" = ?",answer:String(a*next),hint:"想成 "+next+" 组，每组 "+a+" 个。",changed:true};
+      }
+    }
+    const match=/^I (like|see) (a|an) ([a-z]+)[.!]?$/i.exec(row.answer);
+    if(row.topic==="句子排序"&&match){
+      const [,verb,,noun]=match;
+      const thing=noun.toLowerCase()==="apple"?["a","kite","一只风筝"]:["an","apple","一个苹果"];
+      return {...row,prompt:"我"+(verb.toLowerCase()==="like"?"喜欢":"看见")+thing[2]+"。",answer:"I "+verb.toLowerCase()+" "+thing[0]+" "+thing[1],hint:"先说 I，再拼动作和事物。",changed:true};
+    }
+    return {...row,changed:false};
+  }
+  function reviewList(grade){
+    const db=read();
+    const seen=new Set(db.reviews);
+    const entries=[];
+    for(const round of db.rounds){
+      if(round.grade!==grade)continue;
+      for(const row of round.items){
+        const id=[grade,row.topic,normalize(row.prompt),normalize(row.answer)].join("|");
+        if(seen.has(id))continue;
+        seen.add(id);
+        if(!row.correct||row.assisted||row.timeout)entries.push({...variant(row),id,game:round.game,original:row.prompt});
+      }
+    }
+    return entries.slice(0,24);
+  }
+  function markReviewed(id){const db=read();db.reviews=[id,...db.reviews.filter(old=>old!==id)].slice(0,180);write(db);}
+  function setPlan(plan){const db=read();db.plan=plan;write(db);}
+  function recommendation(grade){
+    const db=read();
+    if(db.plan?.grade===grade&&games[db.plan.game])return {game:db.plan.game,course:db.plan.course??"",reason:db.plan.label||"家长安排"};
+    const review=reviewList(grade)[0];
+    if(review)return {game:review.game,course:"",review:true,reason:"先回顾「"+review.topic+"」"};
+    if(grade>5){
+      const pool=["star","tide","post","draw"];
+      const latest=db.rounds.find(row=>row.grade===grade&&pool.includes(row.game));
+      return {game:pool[(pool.indexOf(latest?.game)+1)%pool.length],course:"",reason:"按年级练习"};
+    }
+    const last=db.rounds.find(row=>row.grade===grade&&["garden","sentences"].includes(row.game));
+    return {game:last?.game==="garden"?"sentences":"garden",course:"",reason:"数学和英语轮换练习"};
+  }
+  const api={games,read,begin,add,end,variant,options,normalize,reviewList,markReviewed,setPlan,recommendation};
+  if(typeof module==="object"&&module.exports)module.exports=api;else root.SunnyAdventure=api;
+})(globalThis);
+;(function(root){
+  "use strict";
+  const store=root.SunnyAdventure,params=new URLSearchParams(location.search);
+  const game=location.pathname.split("/").at(-1).replace(".html","");
+  let session,result;
+  function begin(grade){
+    session=store.begin(game,Number(grade)||1,{daily:params.get("daily")==="1",course:params.get("courseId")||""});
+    result?.remove();
+  }
+  function math(q,correct,timeout=false){
+    store.add(session,{prompt:q.text,answer:String(q.answer),topic:/[×÷]/.test(q.text)?"乘除法":"加减法",correct,timeout,hint:q.hint,
+      source:q.imported?(params.get("course")||"家长题库"):"内置题库"});
+  }
+  function word(prompt,answer,correct,timeout=false){
+    store.add(session,{prompt,answer,topic:"英语词义",correct,timeout,hint:"对照中文意思，慢慢拼读英文。"});
+  }
+  function sentence(question,correct){
+    store.add(session,{prompt:question.chinese,answer:question.english,topic:"句子排序",correct,hint:"先找主语和动作。",
+      source:question.imported?(params.get("course")||"家长题库"):"内置题库"});
+  }
+  function finish(score,total,detail,anchor){
+    const round=store.end(session,{score,total,detail});
+    if(!round)return;
+    result?.remove();result=document.createElement("aside");result.className="adventure-round";
+    const first=round.items.filter(row=>row.correct&&!row.assisted&&!row.timeout).length;
+    result.textContent=detail+" · 知识点首答 "+first+" / "+round.items.length;
+    if(round.items.some(row=>!row.correct||row.timeout||row.assisted)){
+      const link=document.createElement("a");
+      link.href=root.WorkshopReturnPage+"?review=1&grade="+round.grade;
+      link.textContent="复习这局错题";result.append(link);
+    }
+    document.getElementById(anchor)?.before(result);
+  }
+  function tutorial(anchor,id,title,steps,choices){
+    if(!anchor)return;
+    const key="sunny-workshop:tutorial:"+id;
+    let seen=false;try{seen=root.localStorage.getItem(key)==="1";}catch{}
+    const details=document.createElement("details");details.className="adventure-tutorial";details.open=!seen;
+    const header=document.createElement("summary");header.textContent=title;
+    const message=document.createElement("p");message.textContent=steps[0];
+    const actions=document.createElement("div");actions.className="adventure-tutorial-actions";details.append(header,message,actions);
+    function done(){details.open=false;try{root.localStorage.setItem(key,"1");}catch{}}
+    for(const [label,right] of choices){
+      const button=document.createElement("button");button.type="button";button.textContent=label;
+      button.onclick=()=>{
+        message.textContent=steps[right?1:2];
+        if(right){details.dataset.complete="true";button.textContent="明白了";button.onclick=done;}
+      };
+      actions.append(button);
+    }
+    const skip=document.createElement("button");skip.type="button";skip.textContent="跳过示范";skip.onclick=done;
+    actions.append(skip);anchor.before(details);
+  }
+  root.AdventureRound={begin,math,word,sentence,finish,tutorial};
+})(window);</script><style>.cover,.overlay{backdrop-filter:blur(1px)}</style></head>
 <body>
  <main>
   <header>
-    <a href="../index.html#draw-widget">返回转盘</a>
+    <a href="../index.html#adventure-hero">返回转盘</a>
     <h1>云桥冲刺</h1>
     <div class="head-actions"><button type="button" id="pause-run" class="icon-button" disabled>暂停</button><button type="button" id="sound-run" class="icon-button" aria-pressed="true">声音开</button></div>
   </header>
@@ -398,8 +585,8 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     root.localStorage.setItem(storageKey,JSON.stringify({version:1,decks}));
     return {added:pool.size-existing.length,skipped,total:pool.size};
   }
-  function fragment(game,grade){
-    const rows=shuffle(get(game,grade)).slice(0,20);
+  function fragment(game,grade,input){
+    const rows=shuffle(input??get(game,grade)).slice(0,20);
     while(rows.length){
       const hash="#"+new URLSearchParams({photo:JSON.stringify({game,grade,rows})});
       if(hash.length<31000)return hash;
@@ -2137,6 +2324,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     const imported=window.PhotoBank.mathItems(window.PhotoBank.carried("bridge",level));
     const defaults=questions(Math.min(5,level)).filter(rule=>!imported.some(row=>row.text===rule.text));
     run=create(imported.concat(defaults).slice(0,COUNT));
+    AdventureRound.begin(level);
     stamp=undefined;fall=0;paused=false;
     reward.hidden=true;
     pauseButton.disabled=false;pauseButton.textContent="暂停";
@@ -2171,6 +2359,11 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     bonusOpen=true;
   }
   function finish(won){
+    for(const [i,q] of run.state.items.entries()){
+      if(i<run.state.passed)AdventureRound.math(q,true);
+      if(!won&&i===run.state.index)AdventureRound.math(q,false,run.state.reason==="timeout");
+    }
+    AdventureRound.finish(run.state.passed,COUNT,won?"冲刺通过":"冲刺结束","run-start");
     pauseButton.disabled=true;
     answers.hidden=true;hud.hidden=true;
     if(won){
@@ -2243,5 +2436,5 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
   if(sound&&params.get("sound")==="off"&&sound.getAttribute("aria-pressed")==="true")sound.click();
 })();
 </script>
-</body>
+<script>AdventureRound.tutorial(document.getElementById("run-start"),"bridge","先试一道练习门",["6 + 7 = ? 练习门没有倒计时。","答案是 13，选择对应的门就能穿过去。","把 7 拆成 4 和 3，先把 6 凑到 10。"],[["左门 12",false],["中门 13",true],["右门 14",false]]);</script></body>
 </html>
