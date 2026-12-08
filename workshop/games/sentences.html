@@ -30,7 +30,8 @@ header,.links,.status,.settings,.actions{display:flex;align-items:center;gap:12p
 <script>
 (function(root){
   "use strict";
-  const source=id=>root.SunnyGeneratedArt?.[id]??"";
+  const images=root.SunnyGeneratedArt??{};
+  const source=id=>images[id]??"";
   const backgrounds={
     home:"home",post:"post",beaver:"beaver",gate:"gate",light:"light",star:"star",tide:"tide",draw:"draw",relay:"relay",
     lost:"lost",orchard:"orchard",bridge:"bridge",listening:"listening",sentences:"sentences",garden:"garden",
@@ -102,200 +103,12 @@ header,.links,.status,.settings,.actions{display:flex;align-items:center;gap:12p
 })(window);
 
 </script>
-<style>.adventure-round,.adventure-tutorial{margin:10px 0;padding:10px 12px;background:#f8efd8;color:#25453b;border:1px solid #bdc5a4;border-radius:12px}.adventure-round{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;text-align:left;font-size:14px}.adventure-round a,.adventure-tutorial summary{color:#265f4e;font-weight:750}.adventure-tutorial{font-size:14px;text-align:left}.adventure-tutorial p{margin:8px 0}.adventure-tutorial-actions{display:flex;gap:6px;flex-wrap:wrap}.adventure-tutorial button{min-height:44px}.adventure-tutorial[data-complete]{background:#dff3d5}.adventure-tutorial[open]{max-height:32vh;overflow:auto}#tiles button,#assembly button,#sentence-replay{min-height:44px;touch-action:manipulation}</style><script>window.WorkshopReturnPage='../index.html'; (function(root){
-  "use strict";
-  const key="sunny-workshop:adventure:v1";
-  const games={
-    garden:{title:"晴芽守卫",subject:"口算与拼词",minutes:"4–6 分钟",gradeMax:5,art:"garden"},
-    sentences:{title:"造句挑战",subject:"英语句子排序",minutes:"3–5 分钟",gradeMax:5,art:"sentences"},
-    bridge:{title:"云桥冲刺",subject:"数学口算",minutes:"2 分钟",gradeMax:5,art:"bridge"},
-    listening:{title:"听音接词",subject:"英语词义",minutes:"2 分钟",art:"listening"},
-    post:{title:"萤火邮局",subject:"分组与除法",minutes:"2 分钟"},
-    star:{title:"星图修理站",subject:"图形与坐标",minutes:"3 分钟"},
-    tide:{title:"潮汐送信",subject:"周期与路线",minutes:"3 分钟"},
-    draw:{title:"你画我猜",subject:"英语词义与表达",minutes:"3 分钟"},
-    beaver:{title:"河狸取石",subject:"减法策略",minutes:"3 分钟"},
-    gate:{title:"星门拼图",subject:"空间观察",minutes:"2 分钟"},
-    light:{title:"港口调度",subject:"反应与规划",minutes:"2 分钟"},
-    lost:{title:"失物侦探",subject:"位置记忆",minutes:"3 分钟"},
-    orchard:{title:"果园订单站",subject:"英语与数量",minutes:"3 分钟"},
-    relay:{title:"闪电练习串",subject:"节奏模仿",minutes:"2 分钟"}
-  };
-  const defaults={version:1,rounds:[],current:null,reviews:[],plan:null};
-  let cached;
-  function read(){
-    try{
-      const saved=JSON.parse(root.localStorage.getItem(key));
-      if(saved?.version===1&&Array.isArray(saved.rounds)&&Array.isArray(saved.reviews))return saved;
-    }catch{}
-    return cached??structuredClone(defaults);
-  }
-  function write(record){
-    cached=record;
-    let saved=true;
-    try{root.localStorage.setItem(key,JSON.stringify(record));}catch{saved=false;}
-    if(root.dispatchEvent&&root.Event)root.dispatchEvent(new Event("adventure-change"));
-    return saved;
-  }
-  function id(){return root.crypto?.randomUUID?.()??Date.now().toString(36)+"-"+Math.random().toString(36).slice(2);}
-  const text=(value,max=240)=>String(value??"").trim().slice(0,max);
-  const normalize=value=>text(value).normalize("NFKC").replace(/[。.!！?？]/g,"").replace(/\s+/g," ").toLowerCase();
-  function item(raw){
-    const prompt=text(raw?.prompt),answer=text(raw?.answer,180);
-    if(!prompt||!answer)return null;
-    return {prompt,answer,topic:text(raw.topic,48)||"复习",hint:text(raw.hint),source:text(raw.source,60)||"内置题库",
-      correct:raw.correct===true,assisted:raw.assisted===true,timeout:raw.timeout===true};
-  }
-  function begin(game,grade,{daily=false,course=""}={}){
-    const record=read();
-    const session={id:id(),game,grade:Number(grade),daily,course:text(course,60),started:Date.now(),items:[]};
-    record.current={id:session.id,game,grade:session.grade,daily,course:session.course};
-    write(record);
-    return session;
-  }
-  function add(session,raw){const next=item(raw);if(session&&next&&session.items.length<80)session.items.push(next);}
-  function end(session,{score,total,detail="",passed=null}={}){
-    if(!session)return null;
-    const record=read();
-    const existing=record.rounds.find(row=>row.id===session.id);
-    if(existing)return existing;
-    const result={...session,finished:Date.now(),items:session.items.slice(),score:Math.max(0,Number(score)||0),total:Math.max(0,Number(total)||0),detail:text(detail),passed};
-    if(!result.total&&!result.items.length)return null;
-    record.rounds.unshift(result);
-    record.rounds=record.rounds.slice(0,60);
-    if(record.current?.id===session.id)record.current=null;
-    write(record);
-    return result;
-  }
-  function options(answer,nearby){
-    const values=[...new Set([String(answer),...nearby.map(String)])].slice(0,3);
-    for(let i=values.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[values[i],values[j]]=[values[j],values[i]];}
-    return values;
-  }
-  function variant(row){
-    const prompt=row.prompt.replace(/\s+/g,"");
-    const parts=/^(-?\d+)([+−\-×÷])(-?\d+)[=？?]*$/.exec(prompt);
-    if(parts&&(row.topic==="口算"||row.topic==="加减法"||row.topic==="乘除法")){
-      const [,left,op,right]=parts;
-      let a=Number(left),b=Number(right);
-      if(op==="÷"&&b!==0&&a%b===0){
-        const answer=a/b+1;
-        return {...row,prompt:(answer*b)+" ÷ "+b+" = ?",answer:String(answer),hint:"用除数乘商，结果应等于被除数。",changed:true};
-      }
-      if(op==="+"){
-        a+=a+b<19?1:-1;
-        return {...row,prompt:a+" + "+b+" = ?",answer:String(a+b),hint:"从较大的数开始继续数。",changed:true};
-      }
-      if(op==="−"||op==="-"){
-        a++;
-        return {...row,prompt:a+" − "+b+" = ?",answer:String(a-b),hint:"先看被减数，再减去第二个数。",changed:true};
-      }
-      if(op==="×"&&a>0&&b>0&&b<=12){
-        const next=b<9?b+1:b-1;
-        return {...row,prompt:a+" × "+next+" = ?",answer:String(a*next),hint:"想成 "+next+" 组，每组 "+a+" 个。",changed:true};
-      }
-    }
-    const match=/^I (like|see) (a|an) ([a-z]+)[.!]?$/i.exec(row.answer);
-    if(row.topic==="句子排序"&&match){
-      const [,verb,,noun]=match;
-      const thing=noun.toLowerCase()==="apple"?["a","kite","一只风筝"]:["an","apple","一个苹果"];
-      return {...row,prompt:"我"+(verb.toLowerCase()==="like"?"喜欢":"看见")+thing[2]+"。",answer:"I "+verb.toLowerCase()+" "+thing[0]+" "+thing[1],hint:"先说 I，再拼动作和事物。",changed:true};
-    }
-    return {...row,changed:false};
-  }
-  function reviewList(grade){
-    const db=read();
-    const seen=new Set(db.reviews);
-    const entries=[];
-    for(const round of db.rounds){
-      if(round.grade!==grade)continue;
-      for(const row of round.items){
-        const id=[grade,row.topic,normalize(row.prompt),normalize(row.answer)].join("|");
-        if(seen.has(id))continue;
-        seen.add(id);
-        if(!row.correct||row.assisted||row.timeout)entries.push({...variant(row),id,game:round.game,original:row.prompt});
-      }
-    }
-    return entries.slice(0,24);
-  }
-  function markReviewed(id){const db=read();db.reviews=[id,...db.reviews.filter(old=>old!==id)].slice(0,180);write(db);}
-  function setPlan(plan){const db=read();db.plan=plan;write(db);}
-  function recommendation(grade){
-    const db=read();
-    if(db.plan?.grade===grade&&games[db.plan.game])return {game:db.plan.game,course:db.plan.course??"",reason:db.plan.label||"家长安排"};
-    const review=reviewList(grade)[0];
-    if(review)return {game:review.game,course:"",review:true,reason:"先回顾「"+review.topic+"」"};
-    if(grade>5){
-      const pool=["star","tide","post","draw"];
-      const latest=db.rounds.find(row=>row.grade===grade&&pool.includes(row.game));
-      return {game:pool[(pool.indexOf(latest?.game)+1)%pool.length],course:"",reason:"按年级练习"};
-    }
-    const last=db.rounds.find(row=>row.grade===grade&&["garden","sentences"].includes(row.game));
-    return {game:last?.game==="garden"?"sentences":"garden",course:"",reason:"数学和英语轮换练习"};
-  }
-  const api={games,read,begin,add,end,variant,options,normalize,reviewList,markReviewed,setPlan,recommendation};
-  if(typeof module==="object"&&module.exports)module.exports=api;else root.SunnyAdventure=api;
-})(globalThis);
-;(function(root){
-  "use strict";
-  const store=root.SunnyAdventure,params=new URLSearchParams(location.search);
-  const game=location.pathname.split("/").at(-1).replace(".html","");
-  let session,result;
-  function begin(grade){
-    session=store.begin(game,Number(grade)||1,{daily:params.get("daily")==="1",course:params.get("courseId")||""});
-    result?.remove();
-  }
-  function math(q,correct,timeout=false){
-    store.add(session,{prompt:q.text,answer:String(q.answer),topic:/[×÷]/.test(q.text)?"乘除法":"加减法",correct,timeout,hint:q.hint,
-      source:q.imported?(params.get("course")||"家长题库"):"内置题库"});
-  }
-  function word(prompt,answer,correct,timeout=false){
-    store.add(session,{prompt,answer,topic:"英语词义",correct,timeout,hint:"对照中文意思，慢慢拼读英文。"});
-  }
-  function sentence(question,correct){
-    store.add(session,{prompt:question.chinese,answer:question.english,topic:"句子排序",correct,hint:"先找主语和动作。",
-      source:question.imported?(params.get("course")||"家长题库"):"内置题库"});
-  }
-  function finish(score,total,detail,anchor){
-    const round=store.end(session,{score,total,detail});
-    if(!round)return;
-    result?.remove();result=document.createElement("aside");result.className="adventure-round";
-    const first=round.items.filter(row=>row.correct&&!row.assisted&&!row.timeout).length;
-    result.textContent=detail+" · 知识点首答 "+first+" / "+round.items.length;
-    if(round.items.some(row=>!row.correct||row.timeout||row.assisted)){
-      const link=document.createElement("a");
-      link.href=root.WorkshopReturnPage+"?review=1&grade="+round.grade;
-      link.textContent="复习这局错题";result.append(link);
-    }
-    document.getElementById(anchor)?.before(result);
-  }
-  function tutorial(anchor,id,title,steps,choices){
-    if(!anchor)return;
-    const key="sunny-workshop:tutorial:"+id;
-    let seen=false;try{seen=root.localStorage.getItem(key)==="1";}catch{}
-    const details=document.createElement("details");details.className="adventure-tutorial";details.open=!seen;
-    const header=document.createElement("summary");header.textContent=title;
-    const message=document.createElement("p");message.textContent=steps[0];
-    const actions=document.createElement("div");actions.className="adventure-tutorial-actions";details.append(header,message,actions);
-    function done(){details.open=false;try{root.localStorage.setItem(key,"1");}catch{}}
-    for(const [label,right] of choices){
-      const button=document.createElement("button");button.type="button";button.textContent=label;
-      button.onclick=()=>{
-        message.textContent=steps[right?1:2];
-        if(right){details.dataset.complete="true";button.textContent="明白了";button.onclick=done;}
-      };
-      actions.append(button);
-    }
-    const skip=document.createElement("button");skip.type="button";skip.textContent="跳过示范";skip.onclick=done;
-    actions.append(skip);anchor.before(details);
-  }
-  root.AdventureRound={begin,math,word,sentence,finish,tutorial};
-})(window);</script><style>.cover,.overlay{backdrop-filter:blur(1px)}</style></head>
+<style>.cover,.overlay{backdrop-filter:blur(1px)}</style></head>
 <body data-game="sentences">
 <main>
   <header>
     <div><p class="eyebrow">晴芽守卫</p><h1 id="title">晴芽英语小游戏</h1></div>
-    <nav class="links" aria-label="小游戏"><a href="../index.html#adventure-hero">返回转盘</a><a href="garden.html">晴芽守卫</a><a href="bridge.html">云桥冲刺</a><a href="listening.html" id="listen-link">听音接词</a><a href="sentences.html" id="sentence-link">造句挑战</a></nav>
+    <nav class="links" aria-label="小游戏"><a href="../index.html#draw-widget">返回转盘</a><a href="garden.html">晴芽守卫</a><a href="bridge.html">云桥冲刺</a><a href="listening.html" id="listen-link">听音接词</a><a href="sentences.html" id="sentence-link">造句挑战</a></nav>
   </header>
   <section class="stage" id="practice-stage" aria-label="游戏场景">
     <canvas id="harbor" aria-hidden="true"></canvas>
@@ -1524,8 +1337,8 @@ window.CloudEnglishAudio={1:{file:"./sentence-voices-1.mp3?v=20261208",clips:{"v
     root.localStorage.setItem(storageKey,JSON.stringify({version:1,decks}));
     return {added:pool.size-existing.length,skipped,total:pool.size};
   }
-  function fragment(game,grade,input){
-    const rows=shuffle(input??get(game,grade)).slice(0,20);
+  function fragment(game,grade){
+    const rows=shuffle(get(game,grade)).slice(0,20);
     while(rows.length){
       const hash="#"+new URLSearchParams({photo:JSON.stringify({game,grade,rows})});
       if(hash.length<31000)return hash;
@@ -1889,9 +1702,8 @@ window.CloudEnglishAudio={1:{file:"./sentence-voices-1.mp3?v=20261208",clips:{"v
       return response.arrayBuffer();
     }).then(data=>({data}),error=>({error}));
   }
-  let preload=null,textOnly=false;
+  let preload=listening?fetchAudio(banks):null;
   let audioContext,buffer,loadedBank;
-  const audioTime=()=>audioContext?.state==='running'?audioContext.currentTime:performance.now()/1000;
   async function enableAudio(grade){
     const Audio=window.AudioContext||window.webkitAudioContext;
     if(!Audio)throw new Error("浏览器不支持声音播放");
@@ -1906,7 +1718,6 @@ window.CloudEnglishAudio={1:{file:"./sentence-voices-1.mp3?v=20261208",clips:{"v
     loadedBank=bank;
   }
   function play(key,when){
-    if(!buffer||!loadedBank?.clips?.[key])return when;
     const [offset,duration]=loadedBank.clips[key];
     const source=audioContext.createBufferSource();
     source.buffer=buffer;
@@ -1954,8 +1765,8 @@ window.CloudEnglishAudio={1:{file:"./sentence-voices-1.mp3?v=20261208",clips:{"v
     correct=false;
     elapsed=0;
     const question=deck[index];
-    elements.cue.textContent=textOnly?question.answer[0]:"听一听，接住它的中文意思";
-    elements.note.textContent=textOnly?"现在是文字练习。选出英文单词的中文意思。":"单词会读三遍。星星落下前选一个篮子。";
+    elements.cue.textContent="听一听，接住它的中文意思";
+    elements.note.textContent="单词会读三遍。星星落下前选一个篮子。";
     elements.options.replaceChildren(...question.options.map(([word,meaning],i)=>{
       const node=button(meaning);
       node.setAttribute("aria-pressed","false");
@@ -1964,8 +1775,8 @@ window.CloudEnglishAudio={1:{file:"./sentence-voices-1.mp3?v=20261208",clips:{"v
       labels[i].classList.remove("active");
       return node;
     }));
-    const now=dropStarted=audioTime();
-    if(!textOnly)for(const delay of [.08,1.66,3.24])play(question.answer[0],now+delay);
+    const now=dropStarted=audioContext.currentTime;
+    for(const delay of [.08,1.66,3.24])play(question.answer[0],now+delay);
     displayProgress();
   }
   function land(){
@@ -1973,7 +1784,6 @@ window.CloudEnglishAudio={1:{file:"./sentence-voices-1.mp3?v=20261208",clips:{"v
     elapsed=0;
     const {answer,options}=deck[index];
     correct=options[selected]===answer;
-    AdventureRound.word(answer[1],answer[0],correct,selected===null);
     if(correct)score++;
     elements.cue.textContent=correct?"接住了！":(selected===null?"没选到篮子":"差一点！");
     elements.note.textContent=answer[0]+" · "+answer[1];
@@ -2019,25 +1829,6 @@ window.CloudEnglishAudio={1:{file:"./sentence-voices-1.mp3?v=20261208",clips:{"v
     elements.clear.hidden=locked;
     elements.skip.hidden=locked;
   }
-  const replay=button("重听本句");
-  replay.id="sentence-replay";replay.hidden=listening;
-  replay.onclick=async()=>{
-    const current=deck[index];
-    if(!current)return;
-    try{
-      await enableAudio(Math.min(5,Number(elements.grade.value)));
-      if(current!==deck[index])return;
-      if(current.imported){
-        const voice=window.speechSynthesis?.getVoices().find(item=>item.localService&&/^en/i.test(item.lang));
-        if(voice){const message=new SpeechSynthesisUtterance(current.english);message.voice=voice;window.speechSynthesis.speak(message);}
-        else elements.note.textContent=current.english;
-      }else{
-        const end=play(current.key+"-en",audioContext.currentTime+.025);
-        play(current.key+"-zh",end+.18);
-      }
-    }catch{elements.note.textContent="语音尚未就绪，可以先读题。";}
-  };
-  elements.note.after(replay);
   function sentence(){
     phase="arrange";
     elapsed=0;
@@ -2051,19 +1842,15 @@ window.CloudEnglishAudio={1:{file:"./sentence-voices-1.mp3?v=20261208",clips:{"v
   function submit(){
     if(phase!=="arrange"||order.length!==deck[index].words.length)return;
     const question=deck[index];
-    const right=order.map(chip=>chip.word).join(" ")===question.english;
-    AdventureRound.sentence(question,right);
-    if(!right){
-      phase="correction";elapsed=0;
-      elements.cue.textContent=question.english;
-      elements.note.textContent="语序有误 · 参考上方正确顺序，马上换下一句。";
+    if(order.map(chip=>chip.word).join(" ")!==question.english){
+      elements.note.textContent="语序还不对。点已选词块撤回，或点重排再试。";
       arrange();
       return;
     }
     phase="build";
     elapsed=0;
     score++;
-    const jingleEnd=play("victory",(audioContext?.currentTime??0)+.035);
+    const jingleEnd=play("victory",audioContext.currentTime+.035);
     const englishEnd=question.imported?jingleEnd:play(question.key+"-en",jingleEnd+.07);
     if(question.imported){
       readyAt=jingleEnd+1.9;
@@ -2117,7 +1904,6 @@ window.CloudEnglishAudio={1:{file:"./sentence-voices-1.mp3?v=20261208",clips:{"v
       }
     }
     elements.reward.hidden=!bonusDetail;
-    AdventureRound.finish(score,deck.length,listening?"听音完成":"造句完成","start");
     if(bonusDetail)openBonus();
     if(phase==="summary")elements.start.focus({preventScroll:true});
   }
@@ -2131,7 +1917,6 @@ window.CloudEnglishAudio={1:{file:"./sentence-voices-1.mp3?v=20261208",clips:{"v
     const base=rules.writing(Math.min(5,grade));
     deck=listening?rules.listening(Number(elements.count.value)):custom.concat(base.filter(row=>!custom.some(item=>item.english===row.english))).slice(0,rules.sentenceCount);
     index=0;
-    AdventureRound.begin(grade);
     bonusDetail=null;
     elements.reward.hidden=true;
     score=0;
@@ -2148,35 +1933,16 @@ window.CloudEnglishAudio={1:{file:"./sentence-voices-1.mp3?v=20261208",clips:{"v
       sentence();
     }
   }
-  const sample=button("试听单词");sample.hidden=!listening;
-  const textPractice=button("先做文字练习");textPractice.hidden=true;
-  elements.start.before(sample,textPractice);
-  sample.onclick=async()=>{
-    try{await enableAudio(1);play(rules.vocabulary[0][0],audioTime()+.02);}
-    catch{elements.description.textContent="试听未能加载。可以重试或改用文字练习。";textPractice.hidden=false;}
-  };
-  textPractice.onclick=()=>{textOnly=true;textPractice.hidden=true;start(Number(elements.grade.value));};
   elements.start.addEventListener("click",async()=>{
     elements.start.disabled=true;
     elements.grade.disabled=true;
     elements.start.textContent="正在准备语音";
     const grade=Number(elements.grade.value);
     try{
-      if(listening){await enableAudio(Math.min(5,grade));textOnly=false;}
-      else{
-        const Audio=window.AudioContext||window.webkitAudioContext;
-        if(Audio){
-          audioContext??=new Audio();
-          void audioContext.resume().catch(()=>{});
-          void enableAudio(Math.min(5,grade)).catch(()=>{});
-        }
-      }
+      await enableAudio(Math.min(5,grade));
       start(grade);
     }catch(error){
-      if(listening&&!buffer){
-        overlay("语音暂时加载失败","可以重试，也可以看英文单词继续练习。","重试",true);
-        textPractice.hidden=false;
-      }else if(listening?!buffer:loadedBank!==banks[Math.min(5,grade)])overlay("语音暂时加载失败","请检查网络后点下方重试。","重试",true);
+      if(listening?!buffer:loadedBank!==banks[Math.min(5,grade)])overlay("语音暂时加载失败","请检查网络后点下方重试。","重试",true);
       else overlay("游戏未能启动","请刷新页面再试。","重试",true);
       console.error(error);
     }finally{
@@ -2186,7 +1952,7 @@ window.CloudEnglishAudio={1:{file:"./sentence-voices-1.mp3?v=20261208",clips:{"v
   });
   elements.reward.addEventListener("click",openBonus);
   elements.skip.addEventListener("click",()=>{
-    if(phase==="arrange"){AdventureRound.sentence(deck[index],false);advanceSentence();}
+    if(phase==="arrange")advanceSentence();
   });
   elements.clear.addEventListener("click",()=>{
     if(phase!=="arrange")return;
@@ -2209,15 +1975,14 @@ window.CloudEnglishAudio={1:{file:"./sentence-voices-1.mp3?v=20261208",clips:{"v
     if(document.hidden||phase==="bonus")return;
     const dt=previous?Math.min(.09,(ms-previous)/1000):0;
     previous=ms;
-    elapsed=phase==="drop"?audioTime()-dropStarted:elapsed+dt;
+    elapsed=phase==="drop"?audioContext.currentTime-dropStarted:elapsed+dt;
     if(phase==="drop"&&elapsed>=rules.seconds)land();
     if(phase==="feedback"&&elapsed>=1.12){
       index++;
       if(index>=deck.length)finish();
       else drop();
     }
-    if(phase==="correction"&&elapsed>=1.7)advanceSentence();
-    if(phase==="build"&&elapsed>=(score===milestones.at(-1)?2.25:1)&&(audioContext?.state!=="running"||audioContext.currentTime>=readyAt||elapsed>12)&&(!deck[index].imported||!window.speechSynthesis?.speaking||elapsed>12))advanceSentence();
+    if(phase==="build"&&elapsed>=(score===milestones.at(-1)?2.25:1)&&audioContext.currentTime>=readyAt&&(!deck[index].imported||!window.speechSynthesis?.speaking||elapsed>12))advanceSentence();
     if(phase==="bonus")return;
     const fall=phase==="drop"?Math.min(1,elapsed/rules.seconds):(phase==="feedback"?1:.22);
     if(listening){
