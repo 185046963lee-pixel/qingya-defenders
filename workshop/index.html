@@ -3699,7 +3699,7 @@ main{max-width:1240px}.site-head{border-color:#cec8b6}.brand-mark{box-shadow:0 3
     {id:"bridge",name:"云桥冲刺",topic:"数学 · 口算跑酷",file:"bridge.html",graded:true},
     {id:"listening",name:"听音接词",topic:"英语 · 听音选词",file:"listening.html"},
     {id:"sentences",name:"造句挑战",topic:"英语 · 词块组句",file:"sentences.html",graded:true},
-    {id:"garden",name:"晴芽守卫",topic:"数学与英语 · 答题守园",file:"garden.html",graded:true}
+    {id:"garden",name:"晴芽守卫",topic:"数学与英语 · 答题守园",file:"garden-classic.html",graded:true}
   ];
   const games=root.SunnyVillage.games.filter(game=>game.id!=="relay")
     .map(game=>({...game,topic:root.StudyRules.lessons[game.id]?.subject??({beaver:"数学 · 减法策略",gate:"空间 · 图像拼合",light:"反应 · 多目标调度"})[game.id]}))
